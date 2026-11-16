@@ -1,0 +1,1250 @@
+{
+  "unity": "6000.0.30f1",
+  "scripts": [
+    {
+      "source": "Assets/Scripts/ChocolateCrackAutoLoopDebug.cs",
+      "sha256": "b94b999d3e354c0c193ef323cb6b486f8195f638a2776cc9b7326f933e7508ed",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/ChocolatePinchCrackController.cs",
+      "sha256": "b3a41dea40ed481ec330c99fe415bf89ac6e04bd831c338440d35689669294b4",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/ImageTrackingCapsuleSpawner.cs",
+      "sha256": "e8d2eb729476a8f04d3cfa67d4a11349e932c867c716ec3918661c1bbe1597ae",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Interaction/BimanualThumbBendGestureController.cs",
+      "sha256": "0bb3a94bfea27f3e27e7bdab502021919af9be57cc450f26e3e66ec9c95f3ec4",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Interaction/ChocolateCapsuleInteraction.cs",
+      "sha256": "c36278030168a4624d8df08f979b7b0961fdc63c5f4b1b2eb46a1ad92291fee2",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Interaction/CompletionHouseSoftInteraction.cs",
+      "sha256": "bbc31ffaaf57f6c230b6659807ed04d0c70b3b443777055ed87473b30c5c454d",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Interaction/DestroyOnTouch.cs",
+      "sha256": "b63d87d1e8882b2ad9cbcebf510fa899c07f4c4f7ee6178fe3761fdb7dd7298b",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Interaction/HandSqueezePulse.cs",
+      "sha256": "8e11b558151de452bc10c4b6342a3c6cac269cb7c408482a91f3ac59c19d4e37",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Interaction/MoodiumInteractionVFXManager.cs",
+      "sha256": "c426e2f97e66b2fbb731eab8a9d1235419ebdf0bf24a8a83eefd706e400a3b4c",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Interaction/MoodiumTouchAudio.cs",
+      "sha256": "c5cc6ac768cb83a53e0935ab87e2f0a5b6ca59baec3788cd3e59f9d4280ae847",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Interaction/PalmPressGestureController.cs",
+      "sha256": "e01fb6aae586621ea4ddf776dcd66ad7a24d0d75bc2acb8a6031180282711f6d",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Interaction/ParticleBurstEffect.cs",
+      "sha256": "e5a3d19c8773540f819ce51b313a462bd4bda941b52eac83062f67a71eb64cc2",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Interaction/SoftTouchDeformationController.cs",
+      "sha256": "cc5d455db9e3a02860f6c35f765f3f66d372307c0e5764caa22235f6385ccd48",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Interaction/SoftTouchFeedback.cs",
+      "sha256": "10dd1f1b4d8387a0491e000c8e425c206aa17ead6578b4d4ef0e546d0165c423",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Interaction/SqueezeSensitivity.cs",
+      "sha256": "7da8548342db87c06c60eafa5509396564c5b6e681b3657ca36d27d9922f89d0",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Interaction/TouchParticleFeedback.cs",
+      "sha256": "1615a6dc04a2f19e7590d71824ca3614de502bf1e6312568edd415d76e44d9ef",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Interaction/TrackedCapsuleHandCollision.cs",
+      "sha256": "b5e4b9334c8a054ee45d027bf2d39fa94391a9a56037e1b644d95434af2f26b4",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/BubbleDoor.cs",
+      "sha256": "250813c352436061b8d98f0afac11fbe7735a237299cdc247272a6fa9f1635f7",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/BubbleDoorRoomContent.cs",
+      "sha256": "8212111ad8ae96e2c6e91711ada994da534be9b91d1ea82026263158334d9813",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/BubbleDoorSwitcher.cs",
+      "sha256": "37fbe3f491dd1648adc787cd257c1b480fd4e02b5b3c7adc194ed2e52e78318a",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/BubbleEntryChoice.cs",
+      "sha256": "345bb14b0f6ef6bfe1e41e47892d5ce29c2e544a1c740ff50a5622807fd58271",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/BubbleHandWake.cs",
+      "sha256": "d45682a66064aee3b4ef09bf1549a81a2eafcfcc8bed2caa63bcb3395cc77a56",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/BubblePortalProbe.cs",
+      "sha256": "3e4c3e9d63d7aa8b0f1716e916e728091099ac29f0982026cbb216ae6df2cdef",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/BubbleRingController.cs",
+      "sha256": "185234a26a3a957eba66b5e80c6e89b3085cf2f82d73d164e22b1cf815e784cd",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/BubbleRingPlacement.cs",
+      "sha256": "38016426b3d3da529c1688078c183d18b913ba5123085b876222757fdf6de3a6",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/BubbleSplatMaterial.cs",
+      "sha256": "96d70e80172ddca6b1fc1f4d0162c8d06c25c8849bf4c38e4bb2440981136851",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/BubbleSplatMotion.cs",
+      "sha256": "0ff4a4fa88e9c3217330e6c9cd5d0f0dcf5ce15f2683946d355b558b4af88b6d",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/BubbleSplatMotionMath.cs",
+      "sha256": "f34e89e34e1faeba70deef83829eefa580a00fa2ce7ab62731f1cac9a010cdd3",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/BubbleWorldController.cs",
+      "sha256": "797ef617265adae74f1e9ce14aad583c86535038b7ba3e90ca21497e0dc390e4",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/BubbleWorldData.cs",
+      "sha256": "acc4b823c1db38ead3fbdf8999ba26ed334436b772b799886719d126f1edc6fe",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/BubbleWorldNarrator.cs",
+      "sha256": "ebbb263a5351925cb476b73d476c7819b2b21e66e775cab338cec4e3176aa558",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/Play/BubbleCatchFall.cs",
+      "sha256": "c113d9871dc47bb35b0a0408ad54ae7c5de951bd78a1cded5980a2a3bd8a8892",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/Play/BubbleHoldRing.cs",
+      "sha256": "534e59c5948680a6b8251c13ba1d355e146e0504806de9410e8a4dd7b7e520f7",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/Play/BubbleLightRipple.cs",
+      "sha256": "354fab5927b2e244e62986212e28f19090f1415c62d95cd242a2a4ae03c447be",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/Play/BubblePlayHands.cs",
+      "sha256": "10a2527e8e181e5e2ecc2e9c64d9e8771234db77362b2754e8ee356018921e54",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/Play/BubbleWorldPlay.cs",
+      "sha256": "bfe8d7c07dbaf3447edc925976d62ff2c2b5c67adadd80e8931fdaa21ca0b3d7",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/Play/ChimeFocus.cs",
+      "sha256": "5be19a303ce322d75cb869ff39c674defca0f4de2bcb76b8c48e2a971b2e9797",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/Play/WishActionButton.cs",
+      "sha256": "d9dcc14d6cf24ca1cefc3d2a085f68ef35319547d13a1b53cc0a5697623a222a",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/Play/WishChime.cs",
+      "sha256": "001a30a47b5ee738d964044cbb7d8145e15760c502960d6df8dfbe86ca173b38",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/Play/WishChimeGarden.cs",
+      "sha256": "b6bb19443db8ae48c052577aeb2554bb77f245a92489522083d822b04952a0bd",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/Play/WishChimeStore.cs",
+      "sha256": "5d2f0ac483b98f772021dd412bf1be7c1a425a7f233a2fe236754364baa8fd3b",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/Play/WishFingerPen.cs",
+      "sha256": "fc88f48cc48ec7fa987bafc4b7fdd6ba7413087f8fa5a8b25e5ad48018cc84fb",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/Play/WishInkMesh.cs",
+      "sha256": "60562e5e16b2cc114c8cef7fcba139074bf8a82055d5a38fc483dbe0763215be",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/Play/WishPaperFrame.cs",
+      "sha256": "4237d8ce23a36ee5f44fd2b3bc1dc5f839ab0164341ee9e2e46da82a1d486def",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/Play/WishPresetLibrary.cs",
+      "sha256": "e4d09c172f623a7b4ca4585553bb62d5d14a3a04e3decb7db9cda6cb05890053",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/Play/WishPresetPanel.cs",
+      "sha256": "27fc5f77f9ed00f9d4dec577383309a01f7a0aa75ff52183b533f4ff0c67f878",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/BubbleWorld/Play/WishWritingTimeline.cs",
+      "sha256": "89520a72a89ade647ffd3902475333a9b6e78c395b98febcf5a50401c0751a7a",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Calibration/CalibratedSensoryBagPresentation.cs",
+      "sha256": "119507d4413e031653a8916b72503384b503b01ad5acb04079d969076ad15106",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Calibration/FrameAdjustingTutorialPlayback.cs",
+      "sha256": "f438729169ac1d0deb346edb92cd3fabf653cc55c39ffc2e8e24aa8361c1f243",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Calibration/SensoryBagCalibrationCoordinator.cs",
+      "sha256": "3f75b7f664dbf23c5d25dacc8e68e68a682ac17d77183c7e56bfdbfee1376622",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Calibration/SensoryBagCalibrationData.cs",
+      "sha256": "fb8c1d8351a6ddb9f8f6209786067f4e9fc17781171612d9d266bd12dfecf467",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Calibration/SensoryBagCalibrationHandle.cs",
+      "sha256": "0b5acf3e40634ca53c443bb5bd8917ff8da64307104dc8f28d557b71cff4f1e0",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Calibration/SensoryBagCalibrationRectangle.cs",
+      "sha256": "5deffd957dca5a801cba7bf8ea15e7a23ca9784b335d4d72ff5cad868c8d79a7",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Calibration/SensoryBagCalibrator.cs",
+      "sha256": "a0b2e432b727e60922ffcec3e7c13337132afc5ac8530bebde02a26027e30a57",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Calibration/SensoryBagInteractionVolume.cs",
+      "sha256": "28f5a135bc83e44b8492e9a28ffacdb8d44faca3e6acb78b609be21fe1b12c57",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Calibration/TableAnchorFinder.cs",
+      "sha256": "c1bbca9fefe4df45ae0e6182a824bff7407f6d86758d3cd1a72c501c5835f20d",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Calibration/TablePlaneSelector.cs",
+      "sha256": "fff9b364bd7f912b21bef8feb8dad21623bd67bcc4af235630175cf0d1cd0e10",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/CandyBurstController.cs",
+      "sha256": "e1568f752195b720add8e7372bd300931afa9c1ce1d349baede08096c49284ec",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/CandyCompletionHouseController.cs",
+      "sha256": "797f8418cdf32571303aa01e0fe2e652f0838b299439a25890cae60953ca5ae5",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/CandyEnergyController.cs",
+      "sha256": "045961badeceaf5c29ce45ab31ffebfb127b7ad5acbaec91de680b4cc7a412be",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/CandyEnergyUI.cs",
+      "sha256": "d1cc0342b7977fdfcd8c02bdf9ec83e73f040549acf91452897914eac32c7656",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/CandyEnergyWristUI.cs",
+      "sha256": "e8140907c3bfe78811b3acc5ed9a8d377d10fd4e2451d3427650c7205a4042dc",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/CandyFrostParticleController.cs",
+      "sha256": "3d80ffff8ea6242e2d6c075102e5167e164e9f31fc186374508f071c16b609f1",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/CandyProjectile.cs",
+      "sha256": "6775ad50160c120b09024c8cef545c70118a81f8717d0be2dae5afdb3d440e0e",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/CandyRainRewardController.cs",
+      "sha256": "59ba3888b77a2db5d236ec52960b78ec9ed83e41551800a6b69dc40a8641fa02",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/CandySpawnController.cs",
+      "sha256": "f37989250f3d611b5748845d08de1d4fb5c50e0853051e4f015f7d2adc78dc1c",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/CandyWorldManager.cs",
+      "sha256": "d98857afcfeebd94a5ae755d882ba4d1f07d0da35e9479ce37c4ce224c3de5ac",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/CandyWorldProgressController.cs",
+      "sha256": "173853dc730c505fe7ba49801deaa4efe89f879b5cc32a41436e7a4cc493d8e0",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Characters/MoodiCompanionAnimator.cs",
+      "sha256": "ac943c290b0150484884a9bf25b1edeb4245a98c5aa4aea6fe56bc7576c030ff",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Characters/MoodiHandCompanion.cs",
+      "sha256": "8273d019e20666043127373e80eacc1d229fda451771b17e0030f182dc58470f",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Characters/MoodiVoice.cs",
+      "sha256": "76f6fa12bdf8c00fb289cbcffb2c4a0bb4d64c24cfa9d9d78fb0fa40992c4022",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/CreativePrefabScaleConfig.cs",
+      "sha256": "3699a984327e6765c0c1e10a150a7f7253db9912d55b5d8dba85863fcc53efd2",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/FloatingSqueezeProgress.cs",
+      "sha256": "9ca0a73399658bdec1f9f9948266a3d4077a753ca45dd7f74bb28f4eb449eecc",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Flow/MoodiSelectionAnimationConfig.cs",
+      "sha256": "9a3c909600912e1a878a40292c74ccaacd3c6a95bcc8a442fd2cf18d7b49930e",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Flow/MoodiSelectionMascotController.cs",
+      "sha256": "8f79970893b344b295d0e0831ac7ef751594bc3be7b5e3c0b5ae81bb67bb0795",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Flow/MoodiumSliderHandle.cs",
+      "sha256": "e053a13936ee819b139320264db763557228e9e5bcaa3791974187c49fab64d9",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Flow/RoomContentVisibility.cs",
+      "sha256": "f3d49df2870d5c9be05f446e48686141fb400ce9ecbff1e6ee9d40110248b9da",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Flow/SensoryBagBranchUI.cs",
+      "sha256": "4964d24f7a7703a459f5c845df59a1dd6e9e54525c4e264aef32bd40b0894309",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Flow/SensoryBagDirectTouchInput.cs",
+      "sha256": "87323dfe53b65fe2eeeada8071152c37879f27b635a0a4363a186c41b44697ed",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Flow/SensoryBagOwnership.cs",
+      "sha256": "6d423214875406b8e79082eb1bf5aa330a7f21a2b57270517bb03b9bc141898a",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Flow/StickerAlignGuide.cs",
+      "sha256": "1658e77ab367c1bc7e5061c56c34dbe213d2c8cf8b5a7cd14bb26c107e080df8",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Flow/StickerWorldEntry.cs",
+      "sha256": "8c97b2f8324073fb3661a30875d6d8be5eb22ae0214b4dd233d68a6a4365676a",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Flow/StickerWorldEntryUprightFollower.cs",
+      "sha256": "451100c6aa48dd7d3d73ed6e9e58bd143746f00d4b42e18cdf8c04ea85874f53",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Flow/StickerWorldSelectionController.cs",
+      "sha256": "9de427c9d503ea036a02e9d0d899e8de9364fbf9a68066ca5ed9e21d882b0ce1",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Flow/WorldCarouselLayout.cs",
+      "sha256": "86b379364a219905f4b736a5237b1742e2e54140867b094ed5eb10623533c97a",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Flow/WorldCarouselSelectionController.cs",
+      "sha256": "1681c7b869db96f2bb1d0c63bdcf01c4dcb01049b27da9f6a785b4848a4bd91b",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Flow/WorldCarouselSwipeHandle.cs",
+      "sha256": "26be336ccd2c88fca50e3237a15a443c81eb1d359945c224eb9d83ef83bf066b",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Flow/WorldJourneyDirector.cs",
+      "sha256": "0dd0070d13934bc03aa2997a9e43807c494674f2fa2b5e49a425b7d83d838917",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Gestures/BimanualThumbBendStateMachine.cs",
+      "sha256": "14730783f6369b5777ca31f4ba501e48e7753698dc0984eca50fbc4a632da64b",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Gestures/PalmPressStateMachine.cs",
+      "sha256": "d582bf56262dabc9d83acc59d048596fb8d5ff4a10cc1de287b6340fbfedce5f",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Guide/GuideHelpController.cs",
+      "sha256": "65443005af8916c3fcd678bbf7b099c5b72bf486e0ec0e8007ba1c0fa23435a8",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Guide/WorldGuideCards.cs",
+      "sha256": "88bd3aea1f2882051da0612b2dbce9c4ccc9f2044f856fd61b021f7357581f73",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Guide/WorldGuideSwipeHandle.cs",
+      "sha256": "6943e68746ce7a2cfe07991fee12ad96d92e9cf1cf15e9447e7fd0a729ffa215",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodCheck/MoodCheckAutoPromptPolicy.cs",
+      "sha256": "81a9f07de1b9d342b3357716cdc022a1ce6fc9db72e5909f0b90e01cc33e9ae4",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodCheck/MoodCheckContext.cs",
+      "sha256": "a79743a6715d260cb4b2cb0e02582c1ddddbd520048a560cbd6108ca88303c5f",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodCheck/MoodCheckController.cs",
+      "sha256": "0398ee54b47505f90ddc50f5a57c38d9ef2391f29b6964958b3d94000729ac01",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodCheck/MoodCheckCopy.cs",
+      "sha256": "6ef31a5bfe8afcbf08f9d1c7094f8b4a77ff760be67b6e6d952b8ad9dfca4068",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodCheck/MoodCheckFontReferences.cs",
+      "sha256": "857e2e3b8628554dbafae81a6c0949ee43781f2ce6f77c1c031f53c6b04f7d15",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodCheck/MoodCheckLog.cs",
+      "sha256": "eddb4e77c6e4c167aae1137a8fb3d86d467ef16e8ef72ae2cafff3525636dfd1",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodCheck/MoodCheckPlate.cs",
+      "sha256": "da47f8f67b4ee937a2b1483432f3a9d884dad11e46ff9eb74a4215d664516770",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodCheck/MoodCheckPlateHandle.cs",
+      "sha256": "ec0b6c70eebbfc562b18396f692a69e550c1727dc999f75a79acc14e0500429b",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodCheck/MoodCheckSample.cs",
+      "sha256": "e81f2c53f06dfdf175042975d12e022385074e1babe8a5acb8abedaabf2d320d",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodCheck/MoodClassifier.cs",
+      "sha256": "c4a5d9e34134e2ae6855e1a08ff8bdf8007467d2b0b8226cf71e2997e620bb99",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodCheck/MoodRecommendationView.cs",
+      "sha256": "d738beeb7597bfd28bcfc9dbaa10acd007c007ff4f6a7dca36457bd6f1e40bd2",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodCheck/MoodTextMaterial.cs",
+      "sha256": "d93e7dc0e5fa65fd4a730e8f60fc101701d75c98ca5be7f1552cb7e67118ccd7",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodCheck/OpeningMoodCheckPolicy.cs",
+      "sha256": "562476d57ba2b27ee81c73ff51281105913ef6fa391c05732076aa55cd502856",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodCheck/WorldMoodOverlayController.cs",
+      "sha256": "4c56801e2023894abc2885b4c882a5eed3a2afd6dba2de04cadcbe0edcabfb54",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiBreathingFloat.cs",
+      "sha256": "72a015d92ddfb2fe4176fb1aa27e2a4fd7c9ebd8fd41c30ed8f55f36ac0e96d9",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiumAppFlowController.cs",
+      "sha256": "4cb2d153d3dc5bb61966803c3a5203c03e5b971b3935110ba8fc0d947160f727",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiumAudioManager.cs",
+      "sha256": "2b3c0156e165e86d02c05d5e7f1631bdc6bfa988aaee28d4a6eb4e3fb6c638e5",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiumGlassPanelTestPresenter.cs",
+      "sha256": "f9084f2ce7c10998b0f9854e9eb32c66a0c5369ec34f3bc9df4f05c4a8771805",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiumImageReferenceName.cs",
+      "sha256": "5c7eb59e8c30782c7a2021cb3bd671edf3c10efe7bb6493d6953bb225619f608",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiumInteractionState.cs",
+      "sha256": "bacd5c28e9bad255cef6cef6e7a257641f56b79c522202049fc3a723f7d62004",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiumManipulable.cs",
+      "sha256": "c0463be306f836f6157ac10a9e1ea4ff627b3d0e64ee304e03c8549026d96e65",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiumMode.cs",
+      "sha256": "8735538db1a76c7e5d947185ced7f806dc7bb1d43a2fad4036ded92f317d736d",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiumNoObjectModeController.cs",
+      "sha256": "758c37e7a2d6efbe68d685414fb69806ae77f624cc75653ce4ac3b7279ec64b1",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiumObjectInteraction.cs",
+      "sha256": "ace226109b435f60c347b2a5c6a791fa8588d01e15ee7f0fe12fccb8195a5d33",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiumRuntimeObjectRegistry.cs",
+      "sha256": "3d0fb3bc3deac54cc89cc0589f7a73655e7b2137dcace44d78ee42ad0f829a19",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiumRuntimeObjectSetup.cs",
+      "sha256": "7daaead84acde745f9c9a6fcd633093e9d72ee669126a91c86451e571d5f3104",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiumSpatialButton.cs",
+      "sha256": "4791b7553cdbb2982f5b49b8348bf26412208f10bb6451bee9bafa18ce4a1452",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiumSpatialInteractionController.cs",
+      "sha256": "25fb6a4de0afc9bce8118685ec628690e271f133185a77eb52ec36332a670cbf",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiumWindowHandle.cs",
+      "sha256": "19455dee9c4e259b8887e06531e33f5426bd40f5542c517cdacfa1ac087753e9",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiumWorldDatabase.cs",
+      "sha256": "86fa1a21552e97219e37da775b927515502c6ae7dded3576a33522291ce36ad2",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiumWorldDefinition.cs",
+      "sha256": "c799267a169027d49d66aeb585fc1e1d82553fdca03d876d827239afe1dec14b",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/MoodiumWorldNavigationState.cs",
+      "sha256": "d7e6c0f805816691344b839d6ea9ab31aa37626ab84e143ff6e7e54cf5f71f26",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/NatureCompletionPanoramaController.cs",
+      "sha256": "79f2cfb618ff43462ce3b345a03de58b8be2c05c5e13719bd36c77123997dc8e",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/NatureFootstepGrassController.cs",
+      "sha256": "2d576f9ef06714e46eeea2bc8857bdadc6f2f020463bcce61e3d257a3cd2d793",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/NatureForestGrowthController.cs",
+      "sha256": "553fbd9d1a931ad5db2a28b4474a3512411eb3d1ecda3604709e0251e43c28fd",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/NatureIvySpatialGrowthController.cs",
+      "sha256": "9ec3f90750e6022aa18fd277c6beb194878e8c831b066f09f3afbf71f5b89193",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/NatureIvySurfaceResolver.cs",
+      "sha256": "fc40c249c368e4b4bd879c5f139516038bbc4e73485232eec208693987f05bbd",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/NatureLeafParticleController.cs",
+      "sha256": "fd405650d839f3bcf4d9f7d00f1ba89803961b99d2827138205b488a1357770d",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/NatureTreeGrowIn.cs",
+      "sha256": "049d8726934fe72e467980425700cdfdd91a267ac7ac93f24c8de2de40ce21e1",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/NatureVineGrowth.cs",
+      "sha256": "01079b771f1a9cc1841c92fc858a9180a6ef09127454400f5309b483508a88ac",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/NatureVineGuide.cs",
+      "sha256": "2dd79ce1eea1850b31bc65d806373d621efa074cf4f24afb353f6fea38245c83",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/ObjectPicker/MoodiumObjectPickerController.cs",
+      "sha256": "94fa396794a6fe1aeabb78a631d026e165dc6987f0001b84c20deae33cb5eb79",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/ObjectPicker/MoodiumObjectPickerItem.cs",
+      "sha256": "fedf42a6bce01c669d60390061ebeab926751cdd6724ea68868f9bd5f333409d",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/CandyInteraction.cs",
+      "sha256": "5b102a1762994bae018190ef3670caf4239344950970554d2c6237d778535663",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/IntroVideoGate.cs",
+      "sha256": "ad29faf273bfe84ae031c70598f3702ffd307ea7d41414b6cb13d4f6ba6f02c5",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/IntroVideoHandGuideLayout.cs",
+      "sha256": "03008169c033e9cf3978eab72757db233e3a645c067263636c56c380aa93a888",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/MoodiumPortalEntranceController.cs",
+      "sha256": "5f5c7869e6ec063d594cf1a775471e95603b35496ebffa0541f3d9b77eee467d",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningAnimationController.cs",
+      "sha256": "5397ba15e8924a0038bd0f70176cc3aa5b5b1ac812b23f7a350bc0aecdb1dce2",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningBagIntroPlayback.cs",
+      "sha256": "4b18646c35e26ddffbcaed1b6f850a4e45c1b2ff5656846d8ad2984e2d518a9a",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningChoiceSpriteFeedback.cs",
+      "sha256": "2f694ef320f607bd177184a2e6ae07f46068422e2b178b21c4c88bdca5c34a43",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningFlowPreferences.cs",
+      "sha256": "e37c130c5618c5b7e960b79e51646a634ef5bfc72347c07d978ce4bea9e61b00",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningLogoTextView.cs",
+      "sha256": "d4c953f9fdab3414d1066e70209bc4925050fb627613329d0ffaa6dc130671a4",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningManager.cs",
+      "sha256": "1b9e833c19aedd47255b0b36da661c23144fd4a21cc1239a445c0ae946b8d4fb",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningPromptView.cs",
+      "sha256": "72c4f0603ca80b3fb7eba62c4beddab6b22f4c103eeab91121f9c4cebb0f0c48",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningTutorialFlowGate.cs",
+      "sha256": "367c3f03b26e83e42a9016e46d43c9af158b55661bb0a463c7d4f9e226640235",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningVideoDisplayPlacement.cs",
+      "sha256": "452d97e87c5cfa32dfb39e7c230cbce1b330f8e06fca5af482ac5518c3be2be2",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningVideoHardwareChoice.cs",
+      "sha256": "d44e5e244205db2c0f7a7be1628b65fc362fd7ec2d82d867becad9212dc68913",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningVideoInteraction.cs",
+      "sha256": "66c096fb3a63c5aedbccd2e138547414a76e1d4bee06e37a13514cb891e8c9ba",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningVideoLanguageChoice.cs",
+      "sha256": "e090974588523362bb4407316c8739a47447e4f1853151df65c180b340c91848",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningVideoSequenceConfig.cs",
+      "sha256": "68b4e5fb5ff6967e6455a89ac0ab36860af277c88af9e954b8c2e94d107689e0",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningVideoSession.cs",
+      "sha256": "5f1613e31bc77b87343544aabf21e04b6690f3eae7e3341dbf69ec33574e9499",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningVideoSpatialButton.cs",
+      "sha256": "9b784f0e6d7c64de13ad1bf3a4dc69aaacfd6ea3b3a732cd2e6328fc1b2e3464",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningVideoSpatialChoiceGate.cs",
+      "sha256": "7535696f2b97c686d49b09b25cd6f2a921c660e5591da4cd4548bae015be688a",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningVideoSpatialUIInputManager.cs",
+      "sha256": "4583c67e403d56a2084722e7b62330f66aca652d2b4933b561682d6bdc755f78",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningVideoSubtitlePresenter.cs",
+      "sha256": "ee9c56e443612abcc0ace0ab97e299ad254876bb2c78039707f4cf50252dbced",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningVideoSubtitleTimeline.cs",
+      "sha256": "7674e8074eb5369f73088935550594f51f7e3f2ffe6f38ec7979395e292f31fb",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningVideoSurfaceSettings.cs",
+      "sha256": "c65a5ef7f4ba6f14e5683a78415960d40d87fddc0325c0cebf0c769ef3216f2c",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/OpeningVideoTimeline.cs",
+      "sha256": "764a77a4da22db4571a7851c5773510fa5a1758652c80d71d0a16fbcce589b10",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/PolySpatialVideoRenderTextureUpdater.cs",
+      "sha256": "174273d0d42038f0221b4fd07999743779655b9d23d0ee79fb281cf5fe660e53",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/PortalBagCollisionAudio.cs",
+      "sha256": "991cae881e0ad1f109f02fee07334894c0db6be8543d956e60762e3da67d8918",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/PortalBagCollisionVFX.cs",
+      "sha256": "daf68883e53f1f83916f582945f24feaef8f4b07f5a7ed6918d8cba25e89a8c1",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/PortalEntranceStateMachine.cs",
+      "sha256": "29ab482bcfa3c4a0fa33ca2134fcc1a9e37ca2bd60b0aee80b9e777c8a936e19",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/PortalFallingBagController.cs",
+      "sha256": "9555b5c3b1fcdc72f5384679e162f60f6de9aa683f7d77b04ef002c512b2d642",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Opening/VideoSegmentLoopDriver.cs",
+      "sha256": "4c74de7fd613e541bd7502b192af4be02afe6252f825aa87abb8f3e277eca804",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/PointClouds/PointCloudFx.cs",
+      "sha256": "00abcc7cd00ea875c5d60dc9e6d0fa7b25d8188f2f51cd87455b5b8b40268c10",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/PointClouds/PointCloudModel.cs",
+      "sha256": "7c0ceaa1185eb304d13d5b3cbe419c53014cb42cf9ebd2b1ac290b07ebdac0bc",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/PointClouds/PointCloudModelAsset.cs",
+      "sha256": "8e24c43e08915a97956a4291bc59a2412291f8f7916bd4e5fe98e4abf35c03db",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/ProgressPace.cs",
+      "sha256": "bee28e8443b79055dca9abef138545deb9f046827def32edac1e6b4c8d417e86",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/CandyEnvironmentShaderController.cs",
+      "sha256": "e838cc7da881c8eb234e1588c90759954c58b582add949a3056d67a6be8c2c1a",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/CandyPhysicsObject.cs",
+      "sha256": "ed583ee3b570a9a83e04c9b624b150fecf89cc93b4ae825c4456bc1c997991d0",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/CandySpatialMeshTransformationController.cs",
+      "sha256": "86315296bf386dc08b9b34daf40afa6050260da8f6fe853442d4a68ad25cf13b",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/CandyTransformationPreviewController.cs",
+      "sha256": "f6c48e12d37302dd205ba1c58be5670f0956d6c8a383644043f77e4c18744e60",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/CandyWrapperContactFeedback.cs",
+      "sha256": "24bf761ef02761d5270495de991de3c6c989cd472f12e2e30578485500e1ff15",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/CandyWrapperCrackDetector.cs",
+      "sha256": "82611a739a3bba48140295601518a7abe64d42666becb5269a14ff379f3fc3af",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/CandyWrapperCrackMath.cs",
+      "sha256": "6e3a09faa80735e1f73a89ab125cba34ef6caca99d6a4a579692242bcf1207cd",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/CandyWrapperCrackVisual.cs",
+      "sha256": "99770d65870f6a5655d93ee7d4e5f273db3656b9eb72cea58483dcbb01ea4a76",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/Emergence/MoodiLandingBlink.cs",
+      "sha256": "74ea9869049e8c5930cb598c70f1bd58cea3531435a63c74774b323fb4dee0d4",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/Emergence/MoodiRiseDisplay.cs",
+      "sha256": "33d366e396317e9ad7a1e7f29f8cdafc21fe90552f16384ed5ffd46499439fde",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/Emergence/SoftSurfaceSamples.cs",
+      "sha256": "60ca66d91e2e9bc23b311177b408e7cd06a5a7c2b49505a3944e47aa3b6b1c55",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/Emergence/SqueezeProgressDisplayRouter.cs",
+      "sha256": "088363265e0ea31f0e72664c5a43db3cce27cd9a6c1819c5865ad5a7facf629f",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/ISqueezeProgressDisplay.cs",
+      "sha256": "ed1a6189ac8700251a8ae6813f0c3f890379df9fac810a7333a23b5964d87171",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/MoodiEmergenceController.cs",
+      "sha256": "f4c841d3f36411d10285c37ead9f8da47a4187b14067814cc7acc9b36fab0816",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/MoodiEmergencePreviewController.cs",
+      "sha256": "eabed422746a9a7b7fc38cf612d8ba2ccae9976f8020caa4aa9ef058bc7a4083",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/MoodiRescueDirector.cs",
+      "sha256": "8670196a0a3ae1de6bd540c0e6651192a8b20bc1a74c48fec74aefcae2e2e46c",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/PushHandInteractionGuide.cs",
+      "sha256": "4b9576ed465e62be76613fb8e6aa711dddeebc4f334bea7be51c895a1f185f51",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/RealityEnhancementFlowController.cs",
+      "sha256": "b1cad96f76b361b0c75fe46cb96c3260b5f6857262b431178aea3342887cb1bc",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/RealitySpatialTableManager.cs",
+      "sha256": "97f45134998cc88c8a23252ea40711392dbbb584a2568cc84b1cae87fa03c56f",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/SpatialMeshTouchRipple.cs",
+      "sha256": "e88f8591da894c8a5dd73ef0b936acaea127eaf452f4ec5ff00f26f599a9bfde",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/SpatialTableSurface.cs",
+      "sha256": "ed9deadcb66d38209d02e06947920375172cc3da19870d6eb6cc0b0a316fb301",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/SqueezeProgressVideoController.cs",
+      "sha256": "d8f2acdd49386f1a0718921896010dd6a96e10fb34c3f9502b4b66517effe59b",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/TrackedCapsuleRuntimeFactory.cs",
+      "sha256": "07c12989fd6082b3c7d8a0c4aaa886d3482817f3352d2298cd2d835624ac2293",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/TrackedObjectPoseFollower.cs",
+      "sha256": "6f6c0a168cd568ec45a267726a1db85a26c28ff0771db155030075752606e9c4",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/WorldEnvironmentGazeInteractor.cs",
+      "sha256": "2d32ef63875d0373a09a9039a2c74164a4994c20c695d41694cacaea88400951",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/WorldEnvironmentPrompt.cs",
+      "sha256": "9b87aca85e5d40545a01ce0ba32b8124041ae721840e90deae6a2315cb07f80c",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Reality/WorldEnvironmentPromptPolicy.cs",
+      "sha256": "d6700b2b9d279d01fa8b4318b2f1858db53d7969a8db008c8d9d32df0f092624",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Rewards/RewardBracelet.cs",
+      "sha256": "d8aee48c847928e0b8493472058114b07f6ccddb26cf6262d85ffcdc1f9ade78",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Rewards/RewardGrowIn.cs",
+      "sha256": "c5ae413aeef241bb75f90f43237540e6e09d6c048e6854ca2274f8cbcadb1b0e",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Rewards/RewardOrb.cs",
+      "sha256": "f4dd8e23f82e38ea581c590e543be030773ee55f460c43f3f0a7cc16b3a098b8",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Rewards/RewardPlacementSolver.cs",
+      "sha256": "8821be003d9e726983e9ff77b84a1122c9f536980de28ea4839279ae6f27d658",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Rewards/RewardSequenceController.cs",
+      "sha256": "7e96eb764a122edf75c60c527cde217d87f8de15d8cf5a721ed71d817d84efc0",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Rewards/RewardTextTable.cs",
+      "sha256": "ad5a031229de12323b0fff65ccc3d9545d466136d9fb0c7ea1510a13df24a1a3",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Rewards/WorldRewardTable.cs",
+      "sha256": "001d69a92c07e1c81f1e335a20554ce8f716c4b9a00fb28bcc2b69ae18810bb2",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/SoftModelBounds.cs",
+      "sha256": "996cd9e8c99d851f5312c9f0be9996bd3e97579c430b598d45f0500eb6c36169",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/BreathAudioGuide.cs",
+      "sha256": "d13c9ccb28a7d782ae57bb04eb462214c1d7e3d299597bdb62177e271757a19b",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/BreathGuideView.cs",
+      "sha256": "58677a5e2a5a1757e64936c915aec9867bc7dc0fdc967a4061cfbf38d4ec5c88",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/BreathScorer.cs",
+      "sha256": "ff5b860731fdeb8eeb4ffe87cd590f8eae704307da0a744a5100b1f26402573b",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/EnergyAssist.cs",
+      "sha256": "ac4706566932825858dbc2247672f38c5e29edf797d8b257b943784eab0d6ec4",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/GuideHintView.cs",
+      "sha256": "4ad7ba540ec709e28e547eb3af4196a3567d0ab9907fa99caccb622f6c9c6341",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/HandClosureSampler.cs",
+      "sha256": "2de40244b066fb833407eaaa341bc4fbf6777ffb86468e88f97b49f3d32646d2",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/HelpPuck.cs",
+      "sha256": "d99d52242959330840f7ebc983ad106b2fc014c292912b266c4b668b262f7064",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/ModeButtonBar.cs",
+      "sha256": "cd7ce043265bc9e026e4a48e8467ef40bcfb6aa165f3f1e38bcc4aea2bc30617",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/RhythmGuideView.cs",
+      "sha256": "ba183e9936f391179009acd95c4ad856a83b24aaf531bfb9433db393789327b0",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/RhythmScorer.cs",
+      "sha256": "7f7dd246e66b3cab35939349e0052c9176c2baf5c79364efb320e97dbd6ac8c7",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/RoundedRectBandMesh.cs",
+      "sha256": "b1f0965abd4c5b48b5e0c7d3199201545a73c1d54d20363e0abdfab16e227765",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/SqueezeLog.cs",
+      "sha256": "f34ada72320e6c1cb69d55afb92d8ade94b8d55646077eb23794177e35fdb842",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/SqueezeModeController.cs",
+      "sha256": "0efd1fdcee0ebcaae2c87ba89d88c64ce90289e4c3b6d458a2c4a4b07bdabad0",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/SqueezeModeState.cs",
+      "sha256": "c47fbe6d8d692001112f9ba37397130388d6ff9e1f2aedc58e788b1735ee132a",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/SqueezeSample.cs",
+      "sha256": "9c5dd744e6851b2cdc7b47917595e077a5019ee28c09448153d33b568471e36f",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/SqueezeTableView.cs",
+      "sha256": "0372de09ffa39d934085b3220b9dd984ddf7d0ba2d026c6a8ed619a6fea6e953",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/SqueezeTracker.cs",
+      "sha256": "d963e447ad00584d3af4889ccc8f517ccff021e609c382b1da87f4fbdc03d5d8",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/SqueezeTuning.cs",
+      "sha256": "4ff05fa208c2835387d1d08de4389c8d958a9a24e2544ac9f499b74fc46c9f1b",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/TableTextSlot.cs",
+      "sha256": "2d5fe3e316c781a0a3bc3cf0b6d6bbf504cc4164981870b557faf9e23a2c286c",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/TableVisuals.cs",
+      "sha256": "077fb8e33321462912d84591620c97c7e5b6328f0ef559804d9af5b0d825fa16",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/Squeeze/TabletopMotePool.cs",
+      "sha256": "946d4fceaa8139363399c134ae4b444613d003862bf0306d62bf27cda6a32329",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/UI/CalibrationRotateDial.cs",
+      "sha256": "0eed00c07c07680134a55fdc759147fa9ae08b6562993e326a39da6d6cbd542a",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/UI/GlassSlideToEnter.cs",
+      "sha256": "e9ff8b769a31f7a43c9abb4a2927f74adff5b6dc5107644c17dffbfdd62e7f86",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/UI/MoodEntryChip.cs",
+      "sha256": "90bff14ed4db28da65c874eab4b84912c08752cd1da19cf2b03e7f06e40523cc",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/UI/MoodiumUIRefreshLayout.cs",
+      "sha256": "887f5ee253d6422e6ff176022ebf89b287e1b116515f0af0f07b46eb9f5d08e7",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/UI/SelectionSettingsVisual.cs",
+      "sha256": "32fe07bebb5ce835c0bb5ac1eb27bdca39d40ca99aa57717dcaeec4b7f464596",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/UI/UIRefreshVisuals.cs",
+      "sha256": "3f60c549b18dee1a3c562a8e14bc7be70f62945dc2d3be3deb5d016629460cbf",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/WalkTrailGrowth.cs",
+      "sha256": "912095b758dd0ca8c8402fe6634d09d237d85fee469a5b653c83ecc14123a01a",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/WalkTrailGuideController.cs",
+      "sha256": "0f91e41f22e0918ebfb864ceea49329070224f3e1ff95f0774816882bffcfc61",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/WishJournal/WishJournalButton.cs",
+      "sha256": "181a5ddbe7d6cbaf751aad6fc351a0120d15322ca582d39d3690a2f1a1e49fad",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/WishJournal/WishJournalData.cs",
+      "sha256": "a9b2f778acdda38496176badd5f3d67da1d7bf3b9d81c8d967fe6491c0d57e48",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/WishJournal/WishJournalLayout.cs",
+      "sha256": "05186ee9afaa681457d1073674a462baf14d4770d0a0d145584f8d911f78c578",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/WishJournal/WishJournalPanel.cs",
+      "sha256": "32cca0d272f2ef7c429fcc0f39552c21943279def06af7ccdb40dead55a98680",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/WishJournal/WishJournalStrip.cs",
+      "sha256": "635eda219e7a0bee30ef868a2fb7c685dfbcdd15e5e41463fd43da326726dafb",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/WorldActionDock.cs",
+      "sha256": "3829420e45a0c36117c49bab38d06b76c5adac13ce87cc4605205c22222f0a17",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/WorldCard.cs",
+      "sha256": "74febb87ce9319b97a0316855c68ebbbc33430f67283259440b281b14f56ba3e",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/WorldCarouselController.cs",
+      "sha256": "c72e8b3715560a9cece4f6be95dfe584e6609621f1912babb21594231352ced3",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/WorldCarouselItem.cs",
+      "sha256": "aad8c61ca8340d2933bdea6065439465d0be156b4dc5495aa0345f283c34e31f",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/WorldDockButton.cs",
+      "sha256": "3dab86bbd733a13199cc36eeeae5d90a719a04a2ab7e4a40d644a6e8deb2c064",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/WorldModelCarouselItem.cs",
+      "sha256": "57f366cd387b4a7c9315151ab97302ae1f7692d0f3daa42eae8a4cd8dddcd2e3",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/WorldModelPrefabResolver.cs",
+      "sha256": "a527d0c511beaa29481a00464417d5c8ba38239e0aa801ca3ae92f83aeb45d29",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/Moodium/WristExitConfirmation.cs",
+      "sha256": "7a3966e33950c63f850d83bc248605b4e6a964eb2b4b5bc6fe4b820433721b83",
+      "status": "pending"
+    },
+    {
+      "source": "Assets/Scripts/TissueObjectTrackingSpawner.cs",
+      "sha256": "6245e75f13e95380de36b2c646e71fc787037e98743294bf224b02f03843becc",
+      "status": "pending"
+    }
+  ]
+}

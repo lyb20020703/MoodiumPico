@@ -1,0 +1,63 @@
+[
+  {
+    "source": "/Users/yibei/Desktop/appcontest2026/Moodium/Assets/Model/Moodi_Rigged.fbx",
+    "output": "/Users/yibei/Desktop/appcontest2026/Moodium_Android/migration-assets/models/Moodi_Rigged.glb",
+    "boundsBlenderZUp": {
+      "min": [
+        -0.642058253288269,
+        -0.5067111849784851,
+        -1.119961142539978
+      ],
+      "max": [
+        0.7029738426208496,
+        0.5073826909065247,
+        0.19936202466487885
+      ]
+    },
+    "meshes": 1,
+    "armatures": 1,
+    "actions": 9,
+    "status": "converted; visual and Spatial runtime validation pending"
+  },
+  {
+    "source": "/Users/yibei/Desktop/appcontest2026/Moodium/Assets/Model/chocolate.fbx",
+    "output": "/Users/yibei/Desktop/appcontest2026/Moodium_Android/migration-assets/models/chocolate.glb",
+    "boundsBlenderZUp": {
+      "min": [
+        -10.294483184814453,
+        -21.496509552001953,
+        -4.155933380126953
+      ],
+      "max": [
+        -7.438989639282227,
+        -18.641016006469727,
+        -3.0947682857513428
+      ]
+    },
+    "meshes": 1,
+    "armatures": 0,
+    "actions": 0,
+    "status": "converted; visual and Spatial runtime validation pending"
+  },
+  {
+    "source": "/Users/yibei/Desktop/appcontest2026/Moodium/Assets/Model/Chocolate_Capsule.fbx",
+    "output": "/Users/yibei/Desktop/appcontest2026/Moodium_Android/migration-assets/models/Chocolate_Capsule.glb",
+    "boundsBlenderZUp": {
+      "min": [
+        0.7020459771156311,
+        -0.4436337351799011,
+        -0.15264056622982025
+      ],
+      "max": [
+        0.7040520310401917,
+        -0.4424059987068176,
+        -0.15185311436653137
+      ],
+      "normalizationScale": 59.81893035417162
+    },
+    "meshes": 22,
+    "armatures": 0,
+    "actions": 507,
+    "status": "converted; visual and Spatial runtime validation pending"
+  }
+]

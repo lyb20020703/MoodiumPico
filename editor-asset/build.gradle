@@ -1,0 +1,73 @@
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.pico.spatial.sample.welcomespace.editorAsset'
+    compileSdk 35
+
+    defaultConfig {
+        minSdkVersion 26
+        targetSdkVersion 35
+
+        testInstrumentationRunner "android.support.test.runner.AndroidJUnitRunner"
+    }
+    kotlinOptions {
+        jvmTarget = '1.8'
+    }
+}
+
+dependencies {
+    implementation(platform(libs.spatial.bom))
+    implementation(libs.spatial.core)
+}
+
+// Spatial Editor 6.2.7 requires --compress-textures. The 6.2.2 Gradle
+// plugin omits that flag, so invoke the installed official CLI explicitly.
+def spatialAssets = layout.buildDirectory.dir('generated/spatialAssets')
+def spatialPacked = layout.buildDirectory.dir('spatialPacked')
+def spatialProject = file('src/main/res3d/WelcomeSpace')
+def localConfig = new Properties()
+def localConfigFile = rootProject.file('local.properties')
+if (localConfigFile.exists()) localConfigFile.withInputStream { localConfig.load(it) }
+def picoHome = providers.environmentVariable('PICO_HOME').orElse(
+    providers.provider { localConfig.getProperty('spatial.tools.dir', '') }
+)
+def packSpatialAssets = tasks.register('packSpatialAssets', Exec) {
+    inputs.files(fileTree(spatialProject) { exclude '.CacheData/**', 'lock' })
+    outputs.file(spatialPacked.map { it.file('editor-asset.bundle') })
+    doFirst {
+        def tool = new File(picoHome.get(), '6.2/editor/spatialbundle/spatialbundle')
+        if (!tool.isFile()) throw new GradleException('Install Spatial Editor 6.2 and configure spatial.tools.dir in local.properties or PICO_HOME.')
+        def output = spatialPacked.get().file('editor-asset.bundle').asFile
+        output.parentFile.mkdirs()
+        commandLine tool.absolutePath, 'pack', '-p', spatialProject.absolutePath,
+            '-s', new File(spatialProject, 'Sources/Scenes').absolutePath,
+            '-o', output.absolutePath, '--formats', 'usda', '--recursive',
+            '--override-output', '--compress-textures'
+    }
+}
+android.sourceSets.main.assets.srcDir(spatialAssets)
+
+def moodiumModels = rootProject.file('migration-assets/models')
+def packMoodiumModels = tasks.register('packMoodiumModels', Exec) {
+    inputs.files(fileTree(moodiumModels) { include '*.glb' })
+    outputs.file(spatialPacked.map { it.file('moodium-models.bundle') })
+    doFirst {
+        def tool = new File(picoHome.get(), '6.2/editor/spatialbundle/spatialbundle')
+        if (!tool.isFile()) throw new GradleException('Spatial Editor 6.2 is required.')
+        def output = spatialPacked.get().file('moodium-models.bundle').asFile
+        output.parentFile.mkdirs()
+        commandLine tool.absolutePath, 'pack', '-s', moodiumModels.absolutePath,
+            '-o', output.absolutePath, '--formats', 'glb',
+            '--override-output', '--compress-textures'
+    }
+}
+tasks.named('preBuild').configure { dependsOn(packMoodiumModels) }
+def syncSpatialAssets = tasks.register('syncSpatialAssets', Sync) {
+    dependsOn(packMoodiumModels)
+    from(spatialPacked) { include 'moodium-models.bundle' }
+    into(spatialAssets)
+}
+tasks.named('preBuild').configure { dependsOn(syncSpatialAssets) }
