@@ -45,6 +45,18 @@ class RoomSounds(context: Context, world: World) {
     private val grow = context.assets.openFd("sfx/${if (world == World.Candy) "grow_candy" else "grow_nature"}.m4a")
         .use { pool.load(it, 1) }
 
+    private val vine = (1..3).map { n -> context.assets.openFd("sfx/vine_grow_$n.m4a").use { pool.load(it, 1) } }
+
+    /** The listener for sounds that are not tied to a pose of their own (the vines). */
+    var viewer: ViewerPose? = null
+
+    /** NatureVineSound: one of three light vine sounds at half volume where the vine starts. */
+    fun playVine(variant: Int, at: Point3) {
+        val listener = viewer ?: return
+        val (left, right) = RoomSoundRules.gains(listener, at, VineRules.SOUND_VOLUME)
+        pool.play(vine[variant.coerceIn(0, 2)], left.coerceIn(0f, 1f), right.coerceIn(0f, 1f), 1, 0, 1f)
+    }
+
     fun playGrow(at: Point3, viewer: ViewerPose) {
         val (left, right) = RoomSoundRules.gains(viewer, at)
         pool.play(grow, left.coerceIn(0f, 1f), right.coerceIn(0f, 1f), 1, 0, 1f)

@@ -4,6 +4,11 @@ Usage:
   Blender --background --factory-startup --python export_small.py -- leaf <texture.png> <r,g,b,a> <out.glb> <name>
       A 1 x 1 m double-sided quad facing +Z with an alpha-blended texture tinted by the colour,
       matching Unity's NatureLeafFall particle (built-in Quad, start colour multiplied in).
+  Blender ... -- clipleaf <texture.png> <r,g,b> <cutoff> <out.glb> <name>
+      A 1 x 1 m double-sided quad in XY facing +Z (texture up = +Y), alpha-clipped: the vine leaf
+      (Unity's Quad with the NativeVine leaf material).
+  Blender ... -- stem <r,g,b> <out.glb> <name>
+      An 8-sided cylinder of radius 1 m from y = 0 to y = 1 m, scaled per vine segment at runtime.
   Blender ... -- dome <radius> <r,g,b,a> <out.glb> <name>
       The squeeze video's transparent jelly hemisphere (SqueezeProgressVideoController, 10 rings x 48).
   Blender ... -- flat <model.fbx> <r,g,b> <metallic> <smoothness> <out.glb> <name>
@@ -107,6 +112,52 @@ if mode == "leaf":
             pbr["roughnessFactor"] = 1.0
 
     patch_glb(out, unlit)
+
+elif mode == "clipleaf":
+    texture, color, cutoff, out, name = args[1:6]
+    r, g, b = (float(v) for v in color.split(","))
+    bpy.ops.mesh.primitive_plane_add(size=1.0, rotation=(1.5707963, 0, 0))
+    quad = bpy.context.active_object
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    quad.name = name
+    material, shader = principled(name + "_Material")
+    material.use_backface_culling = False
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    image = nodes.new("ShaderNodeTexImage")
+    image.image = bpy.data.images.load(texture)
+    links.new(image.outputs["Color"], shader.inputs["Base Color"])
+    less = nodes.new("ShaderNodeMath")
+    less.operation = "LESS_THAN"
+    less.inputs[1].default_value = float(cutoff)
+    links.new(image.outputs["Alpha"], less.inputs[0])
+    invert = nodes.new("ShaderNodeMath")
+    invert.operation = "SUBTRACT"
+    invert.inputs[0].default_value = 1.0
+    links.new(less.outputs[0], invert.inputs[1])
+    links.new(invert.outputs[0], shader.inputs["Alpha"])
+    shader.inputs["Roughness"].default_value = 0.6
+    quad.data.materials.append(material)
+    export(out, [quad])
+
+    def tint(doc):
+        for mat in doc["materials"]:
+            mat["pbrMetallicRoughness"]["baseColorFactor"] = [r, g, b, 1.0]
+
+    patch_glb(out, tint)
+
+elif mode == "stem":
+    color, out, name = args[1:4]
+    r, g, b = (float(v) for v in color.split(","))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=1.0, depth=1.0, location=(0, 0, 0.5))
+    stem = bpy.context.active_object
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bpy.ops.object.shade_smooth()
+    stem.name = name
+    material, shader = principled(name + "_Material")
+    shader.inputs["Base Color"].default_value = (r, g, b, 1.0)
+    shader.inputs["Roughness"].default_value = 0.8
+    stem.data.materials.append(material)
+    export(out, [stem])
 
 elif mode == "dome":
     import bmesh

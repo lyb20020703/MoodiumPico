@@ -36,7 +36,14 @@ import com.moodium.domain.Mood
 import com.moodium.domain.World
 import com.moodium.calibration.Point3
 import com.moodium.rescue.MoodiRescue
+import android.content.pm.ApplicationInfo
 import com.moodium.room.AmbientCandies
+import com.moodium.room.HandTips
+import com.moodium.room.NatureVines
+import com.moodium.room.RoomSurface
+import com.moodium.room.Tri
+import com.moodium.room.V3
+import com.moodium.spatial.loadRoomSurface
 import com.moodium.room.NatureLeaves
 import com.moodium.room.RoomGrowth
 import com.moodium.room.RoomSounds
@@ -157,6 +164,10 @@ fun SqueezeScene(
     var leaves by remember { mutableStateOf<NatureLeaves?>(null) }
     var candies by remember { mutableStateOf<AmbientCandies?>(null) }
     var viewerNow by remember { mutableStateOf<ViewerPose?>(null) }
+    var vines by remember { mutableStateOf<NatureVines?>(null) }
+    var eyeNow by remember { mutableStateOf(V3(0f, 1.6f, 0f)) }
+    var gazeNow by remember { mutableStateOf(V3(0f, 0f, -1f)) }
+    val debuggable = remember { context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 }
     val roomRoot = remember { Entity() }
     var jelly by remember { mutableStateOf<JellyDome?>(null) }
     var discSpread by remember { mutableFloatStateOf(1f) }
@@ -195,6 +206,7 @@ fun SqueezeScene(
             room?.clear()
             leaves?.clear()
             candies?.clear()
+            vines?.clear()
             voice.release()
             roomSounds.release()
             lighting.destroyEntity()
@@ -224,6 +236,7 @@ fun SqueezeScene(
                 candies?.tick(delta)
             }
             rescue?.tick()
+            vines?.tick(delta)
             jelly?.let {
                 it.tick(delta, clock)
                 discSpread = it.lastSpread
@@ -246,6 +259,13 @@ fun SqueezeScene(
                 val rotation = roomRoot.convertRotationFrom(data.hmdPose.rotation, null)
                 val pose = viewerPose(head, rotation)
                 viewerNow = pose
+                roomSounds.viewer = pose
+                eyeNow = V3(head.x, head.y, head.z)
+                gazeNow = V3(
+                    -2f * (rotation.x * rotation.z + rotation.w * rotation.y),
+                    -2f * (rotation.y * rotation.z - rotation.w * rotation.x),
+                    -(1f - 2f * (rotation.x * rotation.x + rotation.y * rotation.y)),
+                ).normalized()
                 room?.viewerMoved(pose)
             }
         } finally {
@@ -259,6 +279,12 @@ fun SqueezeScene(
         provider.start()
         try {
             provider.dataFlow.collect { data ->
+                vines?.hands(
+                    left = data.left?.let { pose -> roomRoot.localJoints(pose).tips() },
+                    right = data.right?.let { pose -> roomRoot.localJoints(pose).tips() },
+                    eye = eyeNow,
+                    gaze = gazeNow,
+                )
                 handContact.update(
                     left = data.left?.let { pose -> anchor.localJoints(pose) },
                     right = data.right?.let { pose -> anchor.localJoints(pose) },
@@ -314,6 +340,10 @@ fun SqueezeScene(
                 holder.transform().setPosition(Vector3(0f, discY, 0f))
             }
             jelly = JellyDome(dome?.getParent(), disc, discY, discY)
+            attachments.entity("vinetest")?.let {
+                it.transform().setPosition(Vector3(BAG_WIDTH * 0.5f + 0.05f, 0.01f, 0f))
+                anchor.addChild(it)
+            }
             attachments.entity("pad")?.let {
                 it.transform()
                     .setPosition(Vector3(0f, bagTop + 0.004f, 0f))
@@ -324,6 +354,21 @@ fun SqueezeScene(
             viewerNow = viewer
             if (world == World.Nature) {
                 leaves = NatureLeaves(scope, roomRoot, floorY, model::loadModel)
+                val bagCentre = V3(table.x, table.y, table.z)
+                vines = NatureVines(
+                    scope = scope,
+                    root = roomRoot,
+                    bag = bagCentre,
+                    loadModel = model::loadModel,
+                    loadSurface = {
+                        val room = loadRoomSurface(roomRoot.getParent())
+                        // Debug builds on the emulator have no scanned room: stand in a wall and the table.
+                        if (room.isEmpty && debuggable) RoomSurface(standInRoom(viewer, bagCentre, floorY)) else room
+                    },
+                    sounds = roomSounds,
+                    say = voice::say,
+                    voiceBusy = { voice.isSpeaking || voice.hasPending },
+                )
             } else {
                 candies = AmbientCandies(scope, roomRoot, floorY, Point3(table.x, table.y, table.z), { bagTop }, model::loadModel)
             }
@@ -345,7 +390,10 @@ fun SqueezeScene(
                     dome = Vector3(0f, bagTop, 0f),
                     voice = voice,
                     now = { SystemClock.uptimeMillis() / 1000f },
-                    onRescued = { Log.i(TAG, "Moodi rescued") },
+                    onRescued = {
+                        Log.i(TAG, "Moodi rescued")
+                        vines?.unlock()
+                    },
                 ).also { it.begin() }
             }
         },
@@ -373,6 +421,23 @@ fun SqueezeScene(
                             Log.i(TAG, "Squeeze video finished; the jelly dome pops")
                             jelly?.pop()
                         },
+                    )
+                }
+            }
+            if (debuggable && world == World.Nature) {
+                AttachmentPanel(id = "vinetest") {
+                    // Emulator stand-in for look and pinch; invisible and only in debug builds.
+                    Box(
+                        Modifier
+                            .size(LocalPhysicalLengthConverter.current.lengthToDp(0.02f, LengthUnit.Meters))
+                            .semantics {
+                                contentDescription = "Grow a vine where I look"
+                                role = Role.Button
+                                onClick {
+                                    vines?.plantAtGaze(eyeNow, gazeNow)
+                                    true
+                                }
+                            },
                     )
                 }
             }
@@ -421,6 +486,31 @@ private fun SqueezePad(label: String, onPress: () -> Unit, onRelease: () -> Unit
                     onRelease()
                 }
             },
+    )
+}
+
+private fun Map<HandJoint.Index, Vector3>.tips(): HandTips? {
+    val index = this[HandJoint.Index.INDEX_TIP] ?: return null
+    val thumb = this[HandJoint.Index.THUMB_TIP] ?: return null
+    return HandTips(V3(index.x, index.y, index.z), V3(thumb.x, thumb.y, thumb.z))
+}
+
+/** A wall 1.6 m ahead and the table top around the bag, for debug runs without a scanned room. */
+private fun standInRoom(viewer: ViewerPose, table: V3, floorY: Float): List<Tri> {
+    val forward = V3(viewer.forwardX, 0f, viewer.forwardZ).normalized()
+    val right = V3(-forward.z, 0f, forward.x)
+    val base = V3(viewer.position.x, floorY, viewer.position.z) + forward * 1.6f
+    val up = V3(0f, 2.6f, 0f)
+    val w0 = base - right * 1.5f
+    val w1 = base + right * 1.5f
+    val t = table + V3(0f, 0.001f, 0f)
+    val t0 = t - right * 0.5f - forward * 0.35f
+    val t1 = t + right * 0.5f - forward * 0.35f
+    val t2 = t + right * 0.5f + forward * 0.35f
+    val t3 = t - right * 0.5f + forward * 0.35f
+    return listOf(
+        Tri(w0, w1, w1 + up), Tri(w0, w1 + up, w0 + up),
+        Tri(t0, t1, t2), Tri(t0, t2, t3),
     )
 }
 

@@ -156,3 +156,64 @@ fun fitModel(model: Entity, holder: Entity, size: Float, byHeight: Boolean = fal
     }
     return scale
 }
+
+/** Rotates [v] by quaternion [q]. */
+private fun rotate(q: Quat, v: Vector3): Vector3 {
+    val ux = q.y * v.z - q.z * v.y
+    val uy = q.z * v.x - q.x * v.z
+    val uz = q.x * v.y - q.y * v.x
+    val tx = 2f * ux
+    val ty = 2f * uy
+    val tz = 2f * uz
+    return Vector3(
+        v.x + q.w * tx + (q.y * tz - q.z * ty),
+        v.y + q.w * ty + (q.z * tx - q.x * tz),
+        v.z + q.w * tz + (q.x * ty - q.y * tx),
+    )
+}
+
+/**
+ * The scanned room as triangles in [space]'s frame: the scene mesh when the headset has one, plus every
+ * detected plane polygon (walls, tables). Floor triangles are kept; callers decide what they may use.
+ */
+suspend fun loadRoomSurface(space: Entity?): com.moodium.room.RoomSurface {
+    val triangles = mutableListOf<com.moodium.room.Tri>()
+    fun add(transform: com.pico.spatial.core.math.Transform, vertices: List<Vector3>, indices: List<Int>) {
+        val q = transform.quaternion
+        val origin = transform.position
+        val points = vertices.map { local ->
+            val r = rotate(q, local)
+            val world = Vector3(origin.x + r.x, origin.y + r.y, origin.z + r.z)
+            val p = space?.convertPositionFrom(world, null) ?: world
+            com.moodium.room.V3(p.x, p.y, p.z)
+        }
+        var i = 0
+        while (i + 2 < indices.size) {
+            val a = points.getOrNull(indices[i])
+            val b = points.getOrNull(indices[i + 1])
+            val c = points.getOrNull(indices[i + 2])
+            if (a != null && b != null && c != null) triangles += com.moodium.room.Tri(a, b, c)
+            i += 3
+        }
+    }
+    var meshes = 0
+    var planes = 0
+    try {
+        com.pico.spatial.sense.mesh.MeshTrackingManager.loadAllAnchors().forEach {
+            add(it.transform, it.vertices, it.indices)
+            meshes++
+        }
+    } catch (error: Exception) {
+        Log.w(TAG, "Scene mesh unavailable: ${error.message}")
+    }
+    try {
+        PlaneTrackingManager.loadAllAnchors().forEach {
+            add(it.transform, it.vertices, it.indices)
+            planes++
+        }
+    } catch (error: Exception) {
+        Log.w(TAG, "Planes unavailable: ${error.message}")
+    }
+    Log.i(TAG, "Room surface: $meshes meshes, $planes planes, ${triangles.size} triangles")
+    return com.moodium.room.RoomSurface(triangles)
+}
