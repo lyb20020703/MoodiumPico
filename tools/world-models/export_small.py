@@ -4,6 +4,8 @@ Usage:
   Blender --background --factory-startup --python export_small.py -- leaf <texture.png> <r,g,b,a> <out.glb> <name>
       A 1 x 1 m double-sided quad facing +Z with an alpha-blended texture tinted by the colour,
       matching Unity's NatureLeafFall particle (built-in Quad, start colour multiplied in).
+  Blender ... -- dome <radius> <r,g,b,a> <out.glb> <name>
+      The squeeze video's transparent jelly hemisphere (SqueezeProgressVideoController, 10 rings x 48).
   Blender ... -- flat <model.fbx> <r,g,b> <metallic> <smoothness> <out.glb> <name>
       An FBX with one Unity Lit colour (chocolate, cookie, heart, star).
   Blender ... -- parts <model.fbx> <textures-dir> <triangle-ratio> <out.glb> <name> <mesh>=<prefix> ...
@@ -105,6 +107,54 @@ if mode == "leaf":
             pbr["roughnessFactor"] = 1.0
 
     patch_glb(out, unlit)
+
+elif mode == "dome":
+    import bmesh
+    import math
+
+    radius, color, out, name = args[1:5]
+    radius = float(radius)
+    r, g, b, a = (float(v) for v in color.split(","))
+    mesh = bpy.data.meshes.new(name + "_Mesh")
+    bm = bmesh.new()
+    rings, segments = 10, 48
+    grid = []
+    for ring in range(rings + 1):
+        theta = ring / rings * math.pi * 0.5
+        row = []
+        for segment in range(segments):
+            phi = segment / segments * math.pi * 2
+            # Blender Z is up; the exporter turns it into glTF +Y.
+            row.append(bm.verts.new((math.cos(phi) * math.sin(theta) * radius,
+                                     math.sin(phi) * math.sin(theta) * radius,
+                                     math.cos(theta) * radius)))
+        grid.append(row)
+    top = grid[0][0]
+    for ring in range(rings):
+        for segment in range(segments):
+            n = (segment + 1) % segments
+            quad = [grid[ring][segment], grid[ring + 1][segment], grid[ring + 1][n], grid[ring][n]]
+            unique = list(dict.fromkeys(top if ring == 0 else v for v in quad))
+            if len(unique) >= 3:
+                try:
+                    bm.faces.new(unique)
+                except ValueError:
+                    pass
+    bm.to_mesh(mesh)
+    bm.free()
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    material, shader = principled(name + "_Material")
+    material.use_backface_culling = False
+    if hasattr(material, "surface_render_method"):
+        material.surface_render_method = "BLENDED"
+    shader.inputs["Base Color"].default_value = (r, g, b, 1.0)
+    shader.inputs["Alpha"].default_value = a
+    shader.inputs["Roughness"].default_value = 0.25
+    mesh.materials.append(material)
+    export(out, [obj])
 
 elif mode == "flat":
     fbx, color, metallic, smoothness, out, name = args[1:7]

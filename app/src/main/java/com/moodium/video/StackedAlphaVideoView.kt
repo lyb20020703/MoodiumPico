@@ -43,6 +43,9 @@ class StackedAlphaVideoView(
 
     var onCompleted: (() -> Unit)? = null
 
+    /** Called once the clip can be played or scrubbed. */
+    var onPrepared: (() -> Unit)? = null
+
     var isPrepared: Boolean = false
         private set
 
@@ -54,6 +57,9 @@ class StackedAlphaVideoView(
 
     val positionMillis: Long
         get() = if (isPrepared) player?.currentPosition?.toLong() ?: 0L else 0L
+
+    val durationMillis: Long
+        get() = if (isPrepared) player?.duration?.toLong()?.coerceAtLeast(0L) ?: 0L else 0L
 
     init {
         isOpaque = false
@@ -127,6 +133,7 @@ class StackedAlphaVideoView(
                 isPrepared = true
                 if (resumeMillis > 0) seekToMillis(resumeMillis)
                 if (autoPlay) it.start()
+                onPrepared?.invoke()
             }
             media.setOnSeekCompleteListener { seekStartedAt = -1L }
             media.setOnCompletionListener { onCompleted?.invoke() }

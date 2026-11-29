@@ -73,6 +73,8 @@ private const val TABLE_WAIT_SECONDS = 3f
 private const val RING_ABOVE_BAG = 0.16f
 private const val PUCK_GAP = 0.13f
 private const val TAP_SOURCE = 100
+/** Unity puts the disc 5 mm into the soft's top and draws it over everything; PICO depth-tests, so it sits just above. */
+private const val DISC_ABOVE_BAG = 0.003f
 
 /** Unity's default calibration frame: 40 × 25 cm. */
 const val BAG_WIDTH = 0.40f
@@ -156,13 +158,20 @@ fun SqueezeScene(
     var candies by remember { mutableStateOf<AmbientCandies?>(null) }
     var viewerNow by remember { mutableStateOf<ViewerPose?>(null) }
     val roomRoot = remember { Entity() }
+    var jelly by remember { mutableStateOf<JellyDome?>(null) }
+    var discSpread by remember { mutableFloatStateOf(1f) }
+    var discAlpha by remember { mutableFloatStateOf(1f) }
     val session = remember {
         SqueezeSession(energy, mood, pace = { prefs.paceMultiplier }).apply {
             onStageReached = { stage ->
                 onStage(stage)
                 rescue?.notifyStage(stage)
             }
-            onPinch = { rescue?.notifyPinch() }
+            onPinch = {
+                rescue?.notifyPinch()
+                jelly?.press()
+            }
+            onReleased = { jelly?.release() }
         }
     }
     val light = remember(lighting) { lighting.entity() }
@@ -215,6 +224,11 @@ fun SqueezeScene(
                 candies?.tick(delta)
             }
             rescue?.tick()
+            jelly?.let {
+                it.tick(delta, clock)
+                discSpread = it.lastSpread
+                discAlpha = it.discAlpha
+            }
             mode = session.mode
             val target = EnergyRingLayout.alphaTarget(if (fullAt >= 0f) clock - fullAt else -1f, clock - lastPress)
             val speed = if (target < 1f) 0.6f else 0.2f
@@ -286,6 +300,20 @@ fun SqueezeScene(
                     .setEulerAngles(EulerAngles(-90f, 0f, 0f))
                 anchor.addChild(it)
             }
+            val discY = bagTop + DISC_ABOVE_BAG
+            val disc = attachments.entity("video")?.also {
+                it.transform()
+                    .setPosition(Vector3(0f, discY, 0f))
+                    .setEulerAngles(EulerAngles(-90f, 0f, 0f))
+                anchor.addChild(it)
+            }
+            val dome = model.loadModel(SqueezeVideoRules.dome(world))?.also {
+                val holder = Entity()
+                anchor.addChild(holder)
+                holder.addChild(it)
+                holder.transform().setPosition(Vector3(0f, discY, 0f))
+            }
+            jelly = JellyDome(dome?.getParent(), disc, discY, discY)
             attachments.entity("pad")?.let {
                 it.transform()
                     .setPosition(Vector3(0f, bagTop + 0.004f, 0f))
@@ -332,6 +360,21 @@ fun SqueezeScene(
                     onMode = { session.requestMode(it) },
                     onHelp = {},
                 )
+            }
+            AttachmentPanel(id = "video") {
+                if (jelly?.popped != true) {
+                    SqueezeVideoDisc(
+                        world = world,
+                        progress = progress,
+                        diameter = LocalPhysicalLengthConverter.current.lengthToDp(SqueezeVideoRules.VIDEO_DIAMETER, LengthUnit.Meters),
+                        spread = discSpread,
+                        alpha = discAlpha,
+                        onFinished = {
+                            Log.i(TAG, "Squeeze video finished; the jelly dome pops")
+                            jelly?.pop()
+                        },
+                    )
+                }
             }
             AttachmentPanel(id = "pad") {
                 SqueezePad(
