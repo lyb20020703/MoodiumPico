@@ -1,0 +1,385 @@
+package com.moodium.squeeze
+
+import android.os.SystemClock
+import android.util.Log
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.moodium.MoodiumPrefs
+import com.moodium.calibration.TablePlaneSelector
+import com.moodium.calibration.ViewerPose
+import com.moodium.domain.CandyEnergy
+import com.moodium.domain.Mood
+import com.moodium.domain.World
+import com.moodium.calibration.Point3
+import com.moodium.rescue.MoodiRescue
+import com.moodium.room.AmbientCandies
+import com.moodium.room.NatureLeaves
+import com.moodium.room.RoomGrowth
+import com.moodium.room.RoomSounds
+import com.moodium.voice.MoodiVoice
+import com.moodium.spatial.PERMISSION_HAND_TRACKING
+import com.moodium.spatial.hasPermission
+import com.moodium.spatial.loadFloorHeight
+import com.moodium.spatial.loadTableCandidates
+import com.moodium.spatial.readViewer
+import com.moodium.spatial.requestSpatialPermissions
+import com.moodium.spatial.transform
+import com.moodium.spatial.viewerPose
+import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.ecs.resource.AssetBundle
+import com.pico.spatial.core.math.EulerAngles
+import com.pico.spatial.core.math.Vector3
+import com.pico.spatial.sample.welcomespace.ui.room.IblViewModel
+import com.pico.spatial.tracking.hand.HandJoint
+import com.pico.spatial.tracking.hand.HandPose
+import com.pico.spatial.tracking.hand.HandTrackingProvider
+import com.pico.spatial.tracking.hmd.HMDTrackingProvider
+import com.pico.spatial.ui.foundation.content.SpatialView
+import com.pico.spatial.ui.platform.LengthUnit
+import com.pico.spatial.ui.platform.LocalPhysicalLengthConverter
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.atan2
+import kotlin.math.sqrt
+
+private const val TAG = "MoodiumSqueeze"
+private const val TABLE_WAIT_SECONDS = 3f
+private const val RING_ABOVE_BAG = 0.16f
+private const val PUCK_GAP = 0.13f
+private const val TAP_SOURCE = 100
+
+/** Unity's default calibration frame: 40 × 25 cm. */
+const val BAG_WIDTH = 0.40f
+const val BAG_DEPTH = 0.25f
+
+class SqueezeSceneViewModel : ViewModel() {
+    private var bundle: AssetBundle? = null
+    private val bundleLoad: Deferred<AssetBundle?> = viewModelScope.async {
+        try {
+            AssetBundle.load("asset://moodium-models.bundle").also { bundle = it }
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to load the bag bundle", error)
+            null
+        }
+    }
+
+    suspend fun loadMoodi(): Entity? = bundleLoad.await()?.loadModel("Moodi_Rigged")
+
+    suspend fun loadModel(name: String): Entity? = try {
+        bundleLoad.await()?.loadModel(name)
+    } catch (error: Exception) {
+        Log.e(TAG, "Unable to load $name", error)
+        null
+    }
+
+    suspend fun loadSoft(world: World): Entity? =
+        bundleLoad.await()?.loadModel(if (world == World.Nature) "NatureSoft" else "CandySoft")
+
+    override fun onCleared() {
+        bundle?.takeIf { it.valid }?.close()
+        bundle = null
+    }
+}
+
+/** Scales the bag the way Unity's CalibratedSensoryBagPresentation does and returns its top height. */
+private fun fitSoft(soft: Entity, holder: Entity): Float {
+    holder.addChild(soft)
+    val size = soft.getVisualBounds(holder).size
+    val widthScale = BAG_WIDTH / maxOf(0.0001f, size.x)
+    val depthScale = BAG_DEPTH / maxOf(0.0001f, size.z)
+    val thicknessScale = sqrt(maxOf(0.0001f, widthScale * depthScale))
+    soft.transform().setScaleVector(Vector3(widthScale, thicknessScale, depthScale))
+    val bounds = soft.getVisualBounds(holder)
+    soft.transform().setPosition(Vector3(-bounds.center.x, -bounds.min.y, -bounds.center.z))
+    return soft.getVisualBounds(holder).max.y
+}
+
+/** Finds a table in front of the viewer for up to three seconds, then falls back like TableAnchorFinder. */
+private suspend fun findTable(space: Entity, viewer: ViewerPose): com.moodium.calibration.Point3 {
+    val started = SystemClock.uptimeMillis()
+    while ((SystemClock.uptimeMillis() - started) / 1000f < TABLE_WAIT_SECONDS) {
+        TablePlaneSelector.select(loadTableCandidates(space), viewer)?.let {
+            Log.i(TAG, "Table found at (${it.x}, ${it.y}, ${it.z})")
+            return TablePlaneSelector.anchor(it)
+        }
+        delay(250)
+    }
+    Log.i(TAG, "No table found; using the fallback in front of the viewer")
+    return TablePlaneSelector.anchor(TablePlaneSelector.fallback(viewer))
+}
+
+private fun seconds(): Double = SystemClock.uptimeMillis() / 1000.0
+
+@Composable
+fun SqueezeScene(
+    world: World,
+    english: Boolean,
+    mood: Mood?,
+    onStage: (Int) -> Unit,
+    model: SqueezeSceneViewModel = viewModel(),
+    lighting: IblViewModel = viewModel(),
+) {
+    val context = LocalContext.current
+    val prefs = remember { MoodiumPrefs(context) }
+    val energy = remember { CandyEnergy() }
+    val voice = remember { MoodiVoice(context) { english } }
+    val roomSounds = remember(world) { RoomSounds(context, world) }
+    var rescue by remember { mutableStateOf<MoodiRescue?>(null) }
+    var room by remember { mutableStateOf<RoomGrowth?>(null) }
+    var leaves by remember { mutableStateOf<NatureLeaves?>(null) }
+    var candies by remember { mutableStateOf<AmbientCandies?>(null) }
+    var viewerNow by remember { mutableStateOf<ViewerPose?>(null) }
+    val roomRoot = remember { Entity() }
+    val session = remember {
+        SqueezeSession(energy, mood, pace = { prefs.paceMultiplier }).apply {
+            onStageReached = { stage ->
+                onStage(stage)
+                rescue?.notifyStage(stage)
+            }
+            onPinch = { rescue?.notifyPinch() }
+        }
+    }
+    val light = remember(lighting) { lighting.entity() }
+    val anchor = remember { Entity() }
+    val handContact = remember { HandContactDetector(SqueezeSensitivity.profile(prefs.squeezeSensitivity)) }
+    val scope = rememberCoroutineScope()
+
+    var progress by remember { mutableFloatStateOf(0f) }
+    var mode by remember { mutableStateOf(session.mode) }
+    var ringAlpha by remember { mutableFloatStateOf(1f) }
+    var clock by remember { mutableFloatStateOf(0f) }
+    var bagTop by remember { mutableFloatStateOf(0.09f) }
+    var placed by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        context.requestSpatialPermissions()
+        session.begin(seconds())
+        onDispose {
+            session.stop(seconds())
+            rescue?.stop()
+            room?.clear()
+            leaves?.clear()
+            candies?.clear()
+            voice.release()
+            roomSounds.release()
+            lighting.destroyEntity()
+        }
+    }
+
+    LaunchedEffect(session) {
+        var lastPress = 0f
+        var fullAt = -1f
+        var last = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            val delta = (now - last) / 1_000_000_000f
+            last = now
+            clock += delta
+            session.tick(seconds())
+            val value = energy.normalized
+            if (value > progress) lastPress = clock
+            if (value >= 1f && fullAt < 0f) fullAt = clock
+            progress = value
+            rescue?.notifyProgress(value)
+            room?.setProgress(value)
+            viewerNow?.let { viewer ->
+                leaves?.setProgress(value)
+                leaves?.tick(delta, viewer)
+                candies?.setProgress(value, viewer)
+                candies?.tick(delta)
+            }
+            rescue?.tick()
+            mode = session.mode
+            val target = EnergyRingLayout.alphaTarget(if (fullAt >= 0f) clock - fullAt else -1f, clock - lastPress)
+            val speed = if (target < 1f) 0.6f else 0.2f
+            ringAlpha += (target - ringAlpha).coerceIn(-delta / speed, delta / speed)
+        }
+    }
+
+    LaunchedEffect(placed) {
+        if (!placed) return@LaunchedEffect
+        val provider = HMDTrackingProvider()
+        provider.start()
+        try {
+            provider.dataFlow.collect { data ->
+                val head = roomRoot.convertPositionFrom(data.hmdPose.position, null)
+                val rotation = roomRoot.convertRotationFrom(data.hmdPose.rotation, null)
+                val pose = viewerPose(head, rotation)
+                viewerNow = pose
+                room?.viewerMoved(pose)
+            }
+        } finally {
+            provider.stop()
+        }
+    }
+
+    LaunchedEffect(placed) {
+        if (!placed || !context.hasPermission(PERMISSION_HAND_TRACKING)) return@LaunchedEffect
+        val provider = HandTrackingProvider()
+        provider.start()
+        try {
+            provider.dataFlow.collect { data ->
+                handContact.update(
+                    left = data.left?.let { pose -> anchor.localJoints(pose) },
+                    right = data.right?.let { pose -> anchor.localJoints(pose) },
+                    top = bagTop,
+                    now = SystemClock.uptimeMillis() / 1000f,
+                    session = session,
+                    time = seconds(),
+                )
+            }
+        } finally {
+            provider.stop()
+        }
+    }
+
+    SpatialView(
+        initial = { content, attachments ->
+            content.addEntity(light.await())
+            content.addEntity(anchor)
+            content.addEntity(roomRoot)
+            val viewer = readViewer(anchor.getParent())
+            val table = findTable(anchor.getParent() ?: anchor, viewer)
+            anchor.transform()
+                .setPosition(Vector3(table.x, table.y, table.z))
+                .setEulerAngles(
+                    EulerAngles(0f, Math.toDegrees(atan2(-viewer.forwardX, -viewer.forwardZ).toDouble()).toFloat(), 0f),
+                )
+            model.loadSoft(world)?.let { soft ->
+                val holder = Entity()
+                anchor.addChild(holder)
+                bagTop = fitSoft(soft, holder)
+            }
+            attachments.entity("ring")?.let {
+                it.transform().setPosition(Vector3(0f, bagTop + RING_ABOVE_BAG, 0f))
+                anchor.addChild(it)
+            }
+            attachments.entity("pucks")?.let {
+                it.transform()
+                    .setPosition(Vector3(0f, 0.003f, -(BAG_DEPTH * 0.5f + PUCK_GAP)))
+                    .setEulerAngles(EulerAngles(-90f, 0f, 0f))
+                anchor.addChild(it)
+            }
+            attachments.entity("pad")?.let {
+                it.transform()
+                    .setPosition(Vector3(0f, bagTop + 0.004f, 0f))
+                    .setEulerAngles(EulerAngles(-90f, 0f, 0f))
+                anchor.addChild(it)
+            }
+            val floorY = loadFloorHeight(roomRoot.getParent()) ?: 0f
+            viewerNow = viewer
+            if (world == World.Nature) {
+                leaves = NatureLeaves(scope, roomRoot, floorY, model::loadModel)
+            } else {
+                candies = AmbientCandies(scope, roomRoot, floorY, Point3(table.x, table.y, table.z), { bagTop }, model::loadModel)
+            }
+            room = RoomGrowth(
+                scope = scope,
+                world = world,
+                root = roomRoot,
+                viewer = viewer,
+                floorY = floorY,
+                loadModel = model::loadModel,
+                onGrow = roomSounds::playGrow,
+            )
+            placed = true
+            model.loadMoodi()?.let { moodi ->
+                anchor.addChild(moodi)
+                rescue = MoodiRescue(
+                    scope = scope,
+                    moodi = moodi,
+                    dome = Vector3(0f, bagTop, 0f),
+                    voice = voice,
+                    now = { SystemClock.uptimeMillis() / 1000f },
+                    onRescued = { Log.i(TAG, "Moodi rescued") },
+                ).also { it.begin() }
+            }
+        },
+        attachments = {
+            AttachmentPanel(id = "ring") { EnergyRing(progress, world, ringAlpha, clock) }
+            AttachmentPanel(id = "pucks") {
+                ModePuckRow(
+                    world = world,
+                    english = english,
+                    current = mode,
+                    recommended = session.recommended,
+                    onMode = { session.requestMode(it) },
+                    onHelp = {},
+                )
+            }
+            AttachmentPanel(id = "pad") {
+                SqueezePad(
+                    label = if (english) "Squeeze the bag" else "挤压感官袋",
+                    onPress = {
+                        session.pinch(TAP_SOURCE, seconds())
+                        session.held(TAP_SOURCE, seconds())
+                    },
+                    onRelease = { session.released(TAP_SOURCE, seconds()) },
+                    onAccessibilityTap = {
+                        session.pinch(TAP_SOURCE, seconds())
+                        session.held(TAP_SOURCE, seconds())
+                        scope.launch {
+                            delay(200)
+                            session.released(TAP_SOURCE, seconds())
+                        }
+                    },
+                )
+            }
+        },
+    )
+}
+
+/** Invisible touch surface over the bag: a pinch on it counts as a squeeze, holding it as holding the bag. */
+@Composable
+private fun SqueezePad(label: String, onPress: () -> Unit, onRelease: () -> Unit, onAccessibilityTap: () -> Unit) {
+    val converter = LocalPhysicalLengthConverter.current
+    Box(
+        Modifier
+            .size(converter.lengthToDp(BAG_WIDTH, LengthUnit.Meters), converter.lengthToDp(BAG_DEPTH, LengthUnit.Meters))
+            .semantics {
+                contentDescription = label
+                role = Role.Button
+                onClick {
+                    onAccessibilityTap()
+                    true
+                }
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    onPress()
+                    waitForUpOrCancellation()
+                    onRelease()
+                }
+            },
+    )
+}
+
+private fun Entity.localJoints(pose: HandPose): Map<HandJoint.Index, Vector3> =
+    pose.handJoints.associate { it.index to convertPositionFrom(it.position, null) }

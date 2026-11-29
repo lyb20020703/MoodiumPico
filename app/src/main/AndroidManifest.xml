@@ -17,6 +17,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-permission android:name="com.picovr.permission.SPATIAL_DATA" />
+    <uses-permission android:name="com.picovr.permission.HAND_TRACKING" />
+
     <application
         android:name=".platform.SpatialApplication"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -51,7 +54,7 @@
                 android:name="pico.spatial.windowcontainer.style"
                 android:value="1" />
             <!-- Default size of the WindowContainer, uses dp as the default unit -->
-            <meta-data android:name="pico.spatial.windowcontainer.defaultsize" android:value="1280x720" />
+            <meta-data android:name="pico.spatial.windowcontainer.defaultsize" android:value="1800x960" />
             <!-- WindowContainer's resize type
             0: Automatic, a system default setting, set to ContentMinSize currently
             1: ContentMinSize, constrains that WindowContainer's size cannot be smaller than root view's minSize
@@ -69,7 +72,7 @@
             <!-- Whether to enable material background, 0: disable, 1: enable -->
             <meta-data
                 android:name="pico.spatial.windowcontainer.materialbackground"
-                android:value="1" />
+                android:value="0" />
 
         </activity>
 

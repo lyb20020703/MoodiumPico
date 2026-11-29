@@ -19,7 +19,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
         ndk { abiFilters.add("arm64-v8a") }
-        androidResources { noCompress += listOf(".bundle", ".ktx") }
+        androidResources { noCompress += listOf(".bundle", ".ktx", ".mp4") }
     }
 
     buildTypes {

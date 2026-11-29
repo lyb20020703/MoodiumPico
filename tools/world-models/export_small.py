@@ -1,0 +1,152 @@
+"""Blender script: small Moodium props as GLBs.
+
+Usage:
+  Blender --background --factory-startup --python export_small.py -- leaf <texture.png> <r,g,b,a> <out.glb> <name>
+      A 1 x 1 m double-sided quad facing +Z with an alpha-blended texture tinted by the colour,
+      matching Unity's NatureLeafFall particle (built-in Quad, start colour multiplied in).
+  Blender ... -- flat <model.fbx> <r,g,b> <metallic> <smoothness> <out.glb> <name>
+      An FBX with one Unity Lit colour (chocolate, cookie, heart, star).
+  Blender ... -- parts <model.fbx> <textures-dir> <triangle-ratio> <out.glb> <name> <mesh>=<prefix> ...
+      An FBX whose meshes each use <textures-dir>/<prefix>_basecolor.jpg and _normal.jpg (Macaron).
+"""
+import json
+import os
+import struct
+import sys
+
+import bpy
+
+args = sys.argv[sys.argv.index("--") + 1:]
+mode = args[0]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def principled(name):
+    material = bpy.data.materials.new(name)
+    material.use_nodes = True
+    shader = next(node for node in material.node_tree.nodes if node.type == "BSDF_PRINCIPLED")
+    return material, shader
+
+
+def export(out, objects):
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in objects:
+        obj.select_set(True)
+    bpy.ops.export_scene.gltf(
+        filepath=out, export_format="GLB", export_yup=True, export_image_format="AUTO",
+        export_animations=False, export_cameras=False, export_lights=False, use_selection=True,
+    )
+    tris = 0
+    for obj in objects:
+        obj.data.calc_loop_triangles()
+        tris += len(obj.data.loop_triangles)
+    print(f"EXPORTED {os.path.basename(out)} triangles={tris}")
+
+
+def import_meshes(fbx):
+    bpy.ops.import_scene.fbx(filepath=fbx)
+    return [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
+
+
+def patch_glb(path, edit):
+    """Rewrites the JSON chunk of a GLB in place."""
+    with open(path, "rb") as f:
+        data = f.read()
+    length = struct.unpack("<I", data[12:16])[0]
+    doc = json.loads(data[20:20 + length])
+    rest = data[20 + length:]
+    edit(doc)
+    text = json.dumps(doc, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    body = struct.pack("<I", len(text)) + b"JSON" + text + rest
+    with open(path, "wb") as f:
+        f.write(data[:8] + struct.pack("<I", 12 + len(body)) + body)
+
+
+if mode == "leaf":
+    texture, color, out, name = args[1:5]
+    r, g, b, a = (float(v) for v in color.split(","))
+    # Blender plane lies in XY facing +Z; with Y-up export that faces -Y, so stand it up to face +Z.
+    bpy.ops.mesh.primitive_plane_add(size=1.0, rotation=(1.5707963, 0, 0))
+    quad = bpy.context.active_object
+    quad.name = name
+    material, shader = principled(name + "_Material")
+    material.use_backface_culling = False
+    if hasattr(material, "surface_render_method"):
+        material.surface_render_method = "BLENDED"
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    image = nodes.new("ShaderNodeTexImage")
+    image.image = bpy.data.images.load(texture)
+    tint = nodes.new("ShaderNodeMix")
+    tint.data_type = "RGBA"
+    tint.blend_type = "MULTIPLY"
+    tint.inputs["Factor"].default_value = 1.0
+    links.new(image.outputs["Color"], tint.inputs["A"])
+    tint.inputs["B"].default_value = (r, g, b, 1.0)
+    links.new(tint.outputs["Result"], shader.inputs["Base Color"])
+    alpha = nodes.new("ShaderNodeMath")
+    alpha.operation = "MULTIPLY"
+    alpha.inputs[1].default_value = a
+    links.new(image.outputs["Alpha"], alpha.inputs[0])
+    links.new(alpha.outputs[0], shader.inputs["Alpha"])
+    shader.inputs["Roughness"].default_value = 1.0
+    quad.data.materials.append(material)
+    export(out, [quad])
+
+    # Unity draws these leaves with the unlit particle shader. Carry the tinted texture as emission
+    # and keep the base colour black (alpha only), so room lighting cannot darken them.
+    def unlit(doc):
+        for mat in doc["materials"]:
+            pbr = mat["pbrMetallicRoughness"]
+            mat["emissiveTexture"] = {"index": pbr["baseColorTexture"]["index"]}
+            mat["emissiveFactor"] = [r, g, b]
+            pbr["baseColorFactor"] = [0.0, 0.0, 0.0, a]
+            pbr["metallicFactor"] = 0.0
+            pbr["roughnessFactor"] = 1.0
+
+    patch_glb(out, unlit)
+
+elif mode == "flat":
+    fbx, color, metallic, smoothness, out, name = args[1:7]
+    meshes = import_meshes(fbx)
+    material, shader = principled(name + "_Material")
+    shader.inputs["Base Color"].default_value = tuple(float(v) for v in color.split(",")) + (1.0,)
+    shader.inputs["Metallic"].default_value = float(metallic)
+    shader.inputs["Roughness"].default_value = 1.0 - float(smoothness)
+    for obj in meshes:
+        obj.data.materials.clear()
+        obj.data.materials.append(material)
+    meshes[0].name = name
+    export(out, meshes)
+
+elif mode == "parts":
+    fbx, tex_dir, ratio, out, name = args[1:6]
+    mapping = dict(item.split("=", 1) for item in args[6:])
+    meshes = import_meshes(fbx)
+    for obj in meshes:
+        prefix = mapping[obj.name]
+        material, shader = principled(f"{name}_{obj.name}")
+        nodes, links = material.node_tree.nodes, material.node_tree.links
+        base = nodes.new("ShaderNodeTexImage")
+        base.image = bpy.data.images.load(os.path.join(tex_dir, prefix + "_basecolor.jpg"))
+        links.new(base.outputs["Color"], shader.inputs["Base Color"])
+        normal = nodes.new("ShaderNodeTexImage")
+        normal.image = bpy.data.images.load(os.path.join(tex_dir, prefix + "_normal.jpg"))
+        normal.image.colorspace_settings.name = "Non-Color"
+        normal_map = nodes.new("ShaderNodeNormalMap")
+        links.new(normal.outputs["Color"], normal_map.inputs["Color"])
+        links.new(normal_map.outputs["Normal"], shader.inputs["Normal"])
+        shader.inputs["Roughness"].default_value = 0.5
+        shader.inputs["Metallic"].default_value = 0.0
+        obj.data.materials.clear()
+        obj.data.materials.append(material)
+        if float(ratio) < 1.0:
+            modifier = obj.modifiers.new("Reduce", "DECIMATE")
+            modifier.ratio = float(ratio)
+            modifier.delimit = {"UV"}
+            bpy.context.view_layer.objects.active = obj
+            bpy.ops.object.modifier_apply(modifier=modifier.name)
+    export(out, meshes)
+
+else:
+    sys.exit("unknown mode " + mode)

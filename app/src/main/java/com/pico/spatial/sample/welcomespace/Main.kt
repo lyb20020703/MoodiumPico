@@ -22,9 +22,9 @@ import com.pico.spatial.ui.foundation.dsl.SpatialAppScope
 import com.pico.spatial.ui.foundation.dsl.Stage
 
 fun mainApp(scope: SpatialAppScope) = with(scope) {
-    DefaultWindowContainer { PicoTheme { com.moodium.MoodiumPrototype() } }
-    Stage(id = "moodium-models", immersion = Immersion(default = 0, min = 0, max = 100)) {
-        PicoTheme { com.moodium.spatial.MoodiumModelScene() }
+    DefaultWindowContainer { PicoTheme { com.moodium.MoodiumRoot() } }
+    Stage(id = com.moodium.JOURNEY_STAGE_ID, immersion = Immersion(default = 0, min = 0, max = 100)) {
+        PicoTheme { com.moodium.MoodiumJourney() }
     }
 }
 
