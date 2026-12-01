@@ -15,14 +15,23 @@
  */
 package com.pico.spatial.sample.welcomespace
 
+import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.foundation.dsl.DefaultWindowContainer
 import com.pico.spatial.ui.foundation.dsl.Immersion
 import com.pico.spatial.ui.foundation.dsl.SpatialAppScope
 import com.pico.spatial.ui.foundation.dsl.Stage
+import com.pico.spatial.ui.foundation.dsl.WindowContainer
+import com.pico.spatial.ui.foundation.dsl.WindowContainerSize
 
 fun mainApp(scope: SpatialAppScope) = with(scope) {
     DefaultWindowContainer { PicoTheme { com.moodium.MoodiumRoot() } }
+    // The manifest's default window again (same size, no glass plate), for the replay key on the stage.
+    WindowContainer(
+        id = com.moodium.OPENING_WINDOW_ID,
+        defaultSize = WindowContainerSize(1800.dp, 960.dp),
+        enableMaterialBackground = false,
+    ) { PicoTheme { com.moodium.MoodiumRoot() } }
     Stage(id = com.moodium.JOURNEY_STAGE_ID, immersion = Immersion(default = 0, min = 0, max = 100)) {
         PicoTheme { com.moodium.MoodiumJourney() }
     }

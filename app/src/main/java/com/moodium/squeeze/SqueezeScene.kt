@@ -32,8 +32,10 @@ import com.moodium.MoodiumPrefs
 import com.moodium.calibration.TablePlaneSelector
 import com.moodium.calibration.ViewerPose
 import com.moodium.domain.CandyEnergy
+import com.moodium.domain.JourneyStage
 import com.moodium.domain.Mood
 import com.moodium.domain.World
+import com.moodium.domain.WorldJourney
 import com.moodium.calibration.Point3
 import com.moodium.rescue.MoodiRescue
 import android.content.pm.ApplicationInfo
@@ -67,6 +69,7 @@ import com.moodium.spatial.viewerPose
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.resource.AssetBundle
 import com.pico.spatial.core.math.EulerAngles
+import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.sample.welcomespace.ui.room.IblViewModel
 import com.pico.spatial.tracking.hand.HandJoint
@@ -159,6 +162,8 @@ fun SqueezeScene(
     english: Boolean,
     mood: Mood?,
     onStage: (Int) -> Unit,
+    onSqueeze: () -> Unit,
+    onExit: () -> Unit,
     model: SqueezeSceneViewModel = viewModel(),
     lighting: IblViewModel = viewModel(),
 ) {
@@ -189,6 +194,7 @@ fun SqueezeScene(
                 rescue?.notifyStage(stage)
             }
             onPinch = {
+                onSqueeze()
                 rescue?.notifyPinch()
                 jelly?.press()
             }
@@ -206,6 +212,9 @@ fun SqueezeScene(
     var clock by remember { mutableFloatStateOf(0f) }
     var bagTop by remember { mutableFloatStateOf(0.09f) }
     var placed by remember { mutableStateOf(false) }
+    val journey = remember { WorldJourney().apply { begin() } }
+    val shownAt = remember { seconds() }
+    var lastExit by remember { mutableStateOf(Double.NEGATIVE_INFINITY) }
 
     DisposableEffect(Unit) {
         context.requestSpatialPermissions()
@@ -297,7 +306,8 @@ fun SqueezeScene(
                     eye = eyeNow,
                     gaze = gazeNow,
                 )
-                handContact.update(
+                // As Unity's OnCapsulePinched: no squeezing while the viewer is in the bubble world.
+                if (journey.stage != JourneyStage.Bubble) handContact.update(
                     left = data.left?.let { pose -> anchor.localJoints(pose) },
                     right = data.right?.let { pose -> anchor.localJoints(pose) },
                     top = bagTop,
@@ -313,6 +323,7 @@ fun SqueezeScene(
 
     // Read doorVersion so the door's panels recompose whenever its stage changes.
     val doorStage = door?.stage.also { doorVersion }
+    val inBubble = doorStage == BubbleDoor.Stage.Inside
     val doorOpen = doorStage == BubbleDoor.Stage.Open || doorStage == BubbleDoor.Stage.Inside
     SpatialView(
         initial = { content, attachments ->
@@ -359,6 +370,16 @@ fun SqueezeScene(
                 it.transform().setPosition(Vector3(BAG_WIDTH * 0.5f + 0.05f, 0.01f, 0f))
                 anchor.addChild(it)
             }
+            attachments.entity("dock")?.let {
+                val dock = WorldDockRules.position(
+                    Point3(table.x, table.y + bagTop * 0.5f, table.z), BAG_WIDTH * 0.5f, viewer.forwardX, viewer.forwardZ,
+                )
+                val q = WorldDockRules.facing(dock, viewer.position)
+                it.transform()
+                    .setPosition(Vector3(dock.x, dock.y - WorldDockRules.PITCH * 0.5f, dock.z))
+                    .setQuaternion(Quat(q[0], q[1], q[2], q[3]))
+                roomRoot.addChild(it)
+            }
             attachments.entity("pad")?.let {
                 it.transform()
                     .setPosition(Vector3(0f, bagTop + 0.004f, 0f))
@@ -387,7 +408,12 @@ fun SqueezeScene(
             } else {
                 candies = AmbientCandies(scope, roomRoot, floorY, Point3(table.x, table.y, table.z), { bagTop }, model::loadModel)
             }
-            val bubbleDoor = BubbleDoor(scope, roomRoot, world, floorY, model::loadModel) { doorVersion++ }
+            val bubbleDoor = BubbleDoor(scope, roomRoot, world, floorY, model::loadModel) {
+                doorVersion++
+                // Squeezing pauses inside the bubble world and goes on back in the room.
+                if (door?.stage == BubbleDoor.Stage.Inside) journey.enterBubble()
+                else if (journey.stage == JourneyStage.Bubble) journey.returned()
+            }
             door = bubbleDoor
             fun hang(id: String, parent: Entity, x: Float, y: Float, z: Float) {
                 attachments.entity(id)?.let {
@@ -421,6 +447,7 @@ fun SqueezeScene(
                     onRescued = {
                         Log.i(TAG, "Moodi rescued")
                         vines?.unlock()
+                        journey.rescued()
                         scope.launch {
                             // CandyWorldManager.SummonBubbleAtEnergyFull: wait for Moodi to finish speaking.
                             val until = SystemClock.uptimeMillis() + (BubbleDoorRules.SUMMON_TIMEOUT * 1000).toLong()
@@ -443,6 +470,15 @@ fun SqueezeScene(
                     onMode = { session.requestMode(it) },
                     onHelp = {},
                 )
+            }
+            AttachmentPanel(id = "dock") {
+                ExitKey(english, visible = placed && !inBubble) {
+                    val now = seconds()
+                    if (WorldDockRules.canPress(now - shownAt, now - lastExit)) {
+                        lastExit = now
+                        if (journey.requestExit()) onExit()
+                    }
+                }
             }
             AttachmentPanel(id = "video") {
                 if (jelly?.popped != true) {
@@ -498,8 +534,10 @@ fun SqueezeScene(
                 SqueezePad(
                     label = if (english) "Squeeze the bag" else "挤压感官袋",
                     onPress = {
-                        session.pinch(TAP_SOURCE, seconds())
-                        session.held(TAP_SOURCE, seconds())
+                        if (journey.stage != JourneyStage.Bubble) {
+                            session.pinch(TAP_SOURCE, seconds())
+                            session.held(TAP_SOURCE, seconds())
+                        }
                     },
                     onRelease = { session.released(TAP_SOURCE, seconds()) },
                     onAccessibilityTap = {

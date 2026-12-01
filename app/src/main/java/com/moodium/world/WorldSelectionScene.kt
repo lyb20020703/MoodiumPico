@@ -11,9 +11,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -26,116 +29,110 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.moodium.MoodiumPrefs
+import com.moodium.calibration.ViewerPose
 import com.moodium.domain.World
+import com.moodium.mood.MoodEntryChip
+import com.moodium.mood.MoodPanel
+import com.moodium.mood.MoodPanelLayout
+import com.moodium.mood.MoodSample
+import com.moodium.mood.RecommendationTag
+import com.moodium.opening.OpeningLanguage
+import com.moodium.spatial.readViewer
+import com.moodium.spatial.transform
+import com.moodium.utcNow
+import com.pico.spatial.sample.welcomespace.R
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.OpacityControllerComponent
-import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.ecs.resource.AssetBundle
 import com.pico.spatial.core.math.EulerAngles
 import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.sample.welcomespace.ui.room.IblViewModel
-import com.pico.spatial.tracking.hmd.HMDTrackingProvider
 import com.pico.spatial.ui.foundation.content.SpatialView
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.launch
 import kotlin.math.atan2
-import kotlin.math.sqrt
 
-private const val FALLBACK_EYE_HEIGHT = 1.62f
 private const val MODEL_FRONT_YAW = -90f
-private const val MIN_VALID_EYE_HEIGHT = 0.3f
 private const val MASCOT_SIZE = 0.055f
 private val MASCOT_POSITION = Vector3(-0.004f, -0.018f, 0.045f)
-private const val HEAD_POSE_TIMEOUT_MS = 1500L
+private const val BELOW = -0.27f
+private const val GEAR_X = 0.215f
+private const val COLUMN_PITCH = 0.075f
+private const val CHIP_SECONDS = 2.2f
+private const val HIDDEN = 0.0001f
 private const val TAG = "MoodiumWorlds"
 
-private fun Entity.transform(): TransformComponent =
-    components[TransformComponent::class.java]
-        ?: TransformComponent().also { components[TransformComponent::class.java] = it }
-
-/** Reads the head pose once and world-locks [root] the way Unity's Placement does. */
-private suspend fun placeInFrontOfViewer(root: Entity) {
-    val provider = HMDTrackingProvider()
-    provider.start()
-    val pose = try {
-        withTimeoutOrNull(HEAD_POSE_TIMEOUT_MS) {
-            provider.dataFlow.first { it.hmdPose.position.y > MIN_VALID_EYE_HEIGHT }.hmdPose
-        }
-    } finally {
-        provider.stop()
-    }
-    val parent = root.getParent()
-    val head = when {
-        pose == null -> Vector3(0f, FALLBACK_EYE_HEIGHT, 0f)
-        parent == null -> pose.position
-        else -> parent.convertPositionFrom(pose.position, null)
-    }
-    val q = pose?.let { parent?.convertRotationFrom(it.rotation, null) ?: it.rotation }
-    var forwardX = if (q == null) 0f else -2f * (q.x * q.z + q.w * q.y)
-    var forwardZ = if (q == null) -1f else -(1f - 2f * (q.x * q.x + q.y * q.y))
-    val length = sqrt(forwardX * forwardX + forwardZ * forwardZ)
-    if (length < 0.01f) {
-        forwardX = 0f
-        forwardZ = -1f
-    } else {
-        forwardX /= length
-        forwardZ /= length
-    }
-    Log.i(TAG, "Viewer tracked=${pose != null} head=(${head.x}, ${head.y}, ${head.z}) forward=($forwardX, $forwardZ)")
+/** World-locks [root] in front of the viewer the way Unity's Placement does. */
+private suspend fun placeInFrontOfViewer(root: Entity): Float {
+    val viewer = readViewer(root.getParent())
     root.transform()
         .setPosition(
             Vector3(
-                head.x + forwardX * WorldCarouselLayout.DISTANCE,
-                head.y - WorldCarouselLayout.DROP_BELOW_EYES,
-                head.z + forwardZ * WorldCarouselLayout.DISTANCE,
+                viewer.position.x + viewer.forwardX * WorldCarouselLayout.DISTANCE,
+                viewer.position.y - WorldCarouselLayout.DROP_BELOW_EYES,
+                viewer.position.z + viewer.forwardZ * WorldCarouselLayout.DISTANCE,
             ),
         )
-        .setEulerAngles(EulerAngles(0f, Math.toDegrees(atan2(-forwardX, -forwardZ).toDouble()).toFloat(), 0f))
+        .setEulerAngles(EulerAngles(0f, yawOf(viewer), 0f))
+    return yawOf(viewer)
 }
+
+/** MoodCheckController.PlacePanel: 0.75 m ahead of the eyes, 12 cm below them, upright. */
+private suspend fun placeMoodPanel(panel: Entity, space: Entity?) {
+    val viewer = readViewer(space)
+    panel.transform()
+        .setPosition(
+            Vector3(
+                viewer.position.x + viewer.forwardX * MoodPanelLayout.DISTANCE,
+                viewer.position.y - MoodPanelLayout.DROP_BELOW_EYES,
+                viewer.position.z + viewer.forwardZ * MoodPanelLayout.DISTANCE,
+            ),
+        )
+        .setEulerAngles(EulerAngles(0f, yawOf(viewer), 0f))
+        .setScaleVector(Vector3(1f))
+}
+
+private fun yawOf(viewer: ViewerPose) =
+    Math.toDegrees(atan2(-viewer.forwardX, -viewer.forwardZ).toDouble()).toFloat()
 
 class WorldSelectionModel(val root: Entity, val items: List<Entity>, val mascots: List<Entity>)
 
 class WorldSelectionViewModel : ViewModel() {
     private var bundle: AssetBundle? = null
 
-    val scene: Deferred<WorldSelectionModel?> = viewModelScope.async {
-        try {
-            val loaded = AssetBundle.load("asset://moodium-models.bundle")
-            bundle = loaded
-            val root = Entity()
-            val mascots = mutableListOf<Entity>()
-            val items = listOf("CandyWorld", "NatureWorld").map { name ->
-                val item = Entity()
-                val model = loaded.loadModel(name)
-                // The exported mesh faces +X; Unity's prefab turns its front toward the viewer.
-                model.transform().setEulerAngles(EulerAngles(0f, MODEL_FRONT_YAW, 0f))
-                item.addChild(model)
-                val size = model.getVisualBounds(item).size
-                val largest = maxOf(size.x, size.y, size.z)
-                if (largest > 0.0001f) model.transform().scaleBy(WorldCarouselLayout.MODEL_SIZE / largest)
-                val center = model.getVisualBounds(item).center
-                model.transform().setPosition(Vector3(-center.x, -center.y, -center.z))
-                item.components[OpacityControllerComponent::class.java] = OpacityControllerComponent(1f)
-                root.addChild(item)
-                val moodi = loaded.loadModel("Moodi_Rigged")
-                item.addChild(moodi)
-                val moodiSize = moodi.getVisualBounds(item).size
-                moodi.transform()
-                    .scaleBy(MASCOT_SIZE / maxOf(moodiSize.x, moodiSize.y, moodiSize.z))
-                    .setPosition(MASCOT_POSITION)
-                MoodiAnimator.play(moodi, MoodiClip.Idle, loop = true)
-                mascots += moodi
-                item
-            }
-            WorldSelectionModel(root, items, mascots)
-        } catch (error: Exception) {
-            Log.e(TAG, "Unable to load world models", error)
-            null
+    /** Builds the carousel anew for each visit; its entities go with the screen's SpatialView. */
+    suspend fun build(): WorldSelectionModel? = try {
+        val loaded = bundle?.takeIf { it.valid } ?: AssetBundle.load("asset://moodium-models.bundle").also { bundle = it }
+        val root = Entity()
+        val mascots = mutableListOf<Entity>()
+        val items = listOf("CandyWorld", "NatureWorld").map { name ->
+            val item = Entity()
+            val model = loaded.loadModel(name)
+            // The exported mesh faces +X; Unity's prefab turns its front toward the viewer.
+            model.transform().setEulerAngles(EulerAngles(0f, MODEL_FRONT_YAW, 0f))
+            item.addChild(model)
+            val size = model.getVisualBounds(item).size
+            val largest = maxOf(size.x, size.y, size.z)
+            if (largest > 0.0001f) model.transform().scaleBy(WorldCarouselLayout.MODEL_SIZE / largest)
+            val center = model.getVisualBounds(item).center
+            model.transform().setPosition(Vector3(-center.x, -center.y, -center.z))
+            item.components[OpacityControllerComponent::class.java] = OpacityControllerComponent(1f)
+            root.addChild(item)
+            val moodi = loaded.loadModel("Moodi_Rigged")
+            item.addChild(moodi)
+            val moodiSize = moodi.getVisualBounds(item).size
+            moodi.transform()
+                .scaleBy(MASCOT_SIZE / maxOf(moodiSize.x, moodiSize.y, moodiSize.z))
+                .setPosition(MASCOT_POSITION)
+            MoodiAnimator.play(moodi, MoodiClip.Idle, loop = true)
+            mascots += moodi
+            item
         }
+        WorldSelectionModel(root, items, mascots)
+    } catch (error: Exception) {
+        Log.e(TAG, "Unable to load world models", error)
+        null
     }
 
     override fun onCleared() {
@@ -144,9 +141,17 @@ class WorldSelectionViewModel : ViewModel() {
     }
 }
 
+/** What stands in front of the viewer; Unity keeps the panels mutually exclusive and hides the carousel under them. */
+private enum class SelectionPanel { None, Mood, Settings }
+
 @Composable
 fun WorldSelectionScene(
     english: Boolean,
+    sample: MoodSample?,
+    prefs: MoodiumPrefs,
+    onLanguage: (Boolean) -> Unit,
+    onMood: (MoodSample) -> Unit,
+    onReplay: () -> Unit,
     onEnter: (World) -> Unit,
     model: WorldSelectionViewModel = viewModel(),
     lighting: IblViewModel = viewModel(),
@@ -154,9 +159,32 @@ fun WorldSelectionScene(
     val light = remember(lighting) { lighting.entity() }
     DisposableEffect(lighting) { onDispose { lighting.destroyEntity() } }
 
-    var selected by remember { mutableIntStateOf(0) }
-    var display by remember { mutableFloatStateOf(0f) }
+    var scene by remember { mutableStateOf<WorldSelectionModel?>(null) }
+    var selected by remember { mutableIntStateOf(if (sample?.recommended == World.Nature) 1 else 0) }
+    var display by remember { mutableFloatStateOf(selected.toFloat()) }
     var committed by remember { mutableIntStateOf(-1) }
+    var panel by remember { mutableStateOf(SelectionPanel.None) }
+    var moodSession by remember { mutableIntStateOf(0) }
+    var settings by remember {
+        mutableStateOf(
+            SettingsValues(english, prefs.hasBag, prefs.askLanguage, prefs.askBag, prefs.squeezeSensitivity, prefs.progressPace),
+        )
+    }
+    var clock by remember { mutableFloatStateOf(0f) }
+    var replaying by remember { mutableStateOf(false) }
+    val moodHolder = remember { Entity() }
+    val settingsHolder = remember { Entity() }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        // Only the mood chip's fade-in needs the clock.
+        var last = withFrameNanos { it }
+        while (clock < CHIP_SECONDS) {
+            val now = withFrameNanos { it }
+            clock += (now - last) / 1_000_000_000f
+            last = now
+        }
+    }
 
     LaunchedEffect(selected) {
         val from = display
@@ -172,30 +200,60 @@ fun WorldSelectionScene(
         display = selected.toFloat()
     }
 
+    fun apply(values: SettingsValues) {
+        prefs.language = if (values.english) OpeningLanguage.English else OpeningLanguage.Chinese
+        prefs.hasBag = values.hasBag
+        prefs.askLanguage = values.askLanguage
+        prefs.askBag = values.askBag
+        prefs.squeezeSensitivity = values.sensitivity
+        prefs.progressPace = values.pace
+        if (values.english != english) onLanguage(values.english)
+        settings = values
+        Log.i(TAG, "Settings: $values")
+    }
+
+    val idle = panel == SelectionPanel.None && committed < 0 && !replaying
     SpatialView(
         initial = { content, attachments ->
             content.addEntity(light.await())
-            val scene = model.scene.await() ?: return@SpatialView
-            content.addEntity(scene.root)
-            placeInFrontOfViewer(scene.root)
-            scene.items.forEachIndexed { index, item ->
+            val built = model.build() ?: return@SpatialView
+            content.addEntity(built.root)
+            content.addEntity(moodHolder)
+            val yaw = placeInFrontOfViewer(built.root)
+            built.items.forEachIndexed { index, item ->
                 attachments.entity("slider$index")?.let {
                     it.transform().setPosition(Vector3(0f, 0.31f, 0.08f))
                     item.addChild(it)
                 }
+                attachments.entity("tag$index")?.let {
+                    it.transform().setPosition(Vector3(0f, 0.40f, 0.08f))
+                    item.addChild(it)
+                }
             }
-            attachments.entity("previous")?.let {
-                it.transform().setPosition(Vector3(-0.70f, 0f, 0.04f))
-                scene.root.addChild(it)
+            fun hang(id: String, x: Float, y: Float, z: Float) {
+                attachments.entity(id)?.let {
+                    it.transform().setPosition(Vector3(x, y, z))
+                    built.root.addChild(it)
+                }
             }
-            attachments.entity("next")?.let {
-                it.transform().setPosition(Vector3(0.70f, 0f, 0.04f))
-                scene.root.addChild(it)
-            }
+            hang("previous", -0.70f, 0f, 0.04f)
+            hang("next", 0.70f, 0f, 0.04f)
+            hang("mood", 0f, BELOW, 0.08f)
+            hang("gear", GEAR_X, BELOW, 0.08f)
+            hang("replay", GEAR_X + COLUMN_PITCH, BELOW, 0.08f)
+            // The settings panel opens above the gear, outside the root so the carousel can step back under it.
+            content.addEntity(settingsHolder)
+            settingsHolder.transform()
+                .setPosition(settingsHolder.convertPositionFrom(Vector3(GEAR_X, BELOW + SettingsLayout.ABOVE_KEY, 0.08f), built.root))
+                .setEulerAngles(EulerAngles(0f, yaw, 0f))
+            attachments.entity("settings")?.let { settingsHolder.addChild(it) }
+            attachments.entity("moodpanel")?.let { moodHolder.addChild(it) }
+            scene = built
         },
         update = { _, attachments ->
-            val scene = if (model.scene.isCompleted) model.scene.getCompleted() else null
             val selection = display
+            // Panels under a disabled entity never come back on PICO, so the carousel shrinks away instead.
+            scene?.root?.transform()?.setScaleVector(Vector3(if (panel == SelectionPanel.None) 1f else HIDDEN))
             scene?.items?.forEachIndexed { index, item ->
                 item.transform()
                     .setPosition(
@@ -209,7 +267,7 @@ fun WorldSelectionScene(
                     .setScaleVector(Vector3(WorldCarouselLayout.scale(index, selection)))
                 item.components[OpacityControllerComponent::class.java]?.opacity =
                     WorldCarouselLayout.alpha(index, selection)
-                scene.mascots[index].enabled = index == selected
+                scene?.mascots?.get(index)?.enabled = index == selected
                 attachments.entity("slider$index")?.enabled =
                     index == selected && kotlin.math.abs(selection - selected) < 0.001f
             }
@@ -217,21 +275,58 @@ fun WorldSelectionScene(
         attachments = {
             World.entries.forEachIndexed { index, world ->
                 AttachmentPanel(id = "slider$index") {
-                    GlassSlider(
+                    // Gone under a panel, and fresh (reset) when the carousel is back.
+                    if (panel == SelectionPanel.None) GlassSlider(
                         label = enterLabel(world, english),
                         completedLabel = if (english) "Entering…" else "正在进入…",
                         world = world,
                         onCompleted = {
-                            if (committed < 0 && selected == index) {
+                            if (idle && selected == index) {
                                 committed = index
                                 onEnter(world)
                             }
                         },
                     )
                 }
+                AttachmentPanel(id = "tag$index") { if (sample?.recommended == world) RecommendationTag(english) }
             }
-            AttachmentPanel(id = "previous") { ArrowButton("‹", "Previous World") { selected = 0 } }
-            AttachmentPanel(id = "next") { ArrowButton("›", "Next World") { selected = 1 } }
+            AttachmentPanel(id = "previous") { if (idle) ArrowButton("‹", "Previous World") { selected = 0 } }
+            AttachmentPanel(id = "next") { if (idle) ArrowButton("›", "Next World") { selected = 1 } }
+            AttachmentPanel(id = "mood") {
+                if (idle) MoodEntryChip(sample, english, clock) {
+                    panel = SelectionPanel.Mood
+                    moodSession++
+                    scope.launch { placeMoodPanel(moodHolder, moodHolder.getParent()) }
+                }
+            }
+            AttachmentPanel(id = "gear") {
+                if (idle) GlassKey(R.drawable.settings_btn_idle, R.drawable.settings_btn_pressed, if (english) "Settings" else "设置") {
+                    panel = SelectionPanel.Settings
+                }
+            }
+            AttachmentPanel(id = "replay") {
+                if (idle) GlassKey(R.drawable.replay_btn_idle, R.drawable.replay_btn_pressed, if (english) "Replay the opening" else "重播开场") {
+                    replaying = true
+                    onReplay()
+                }
+            }
+            AttachmentPanel(id = "moodpanel") {
+                if (panel == SelectionPanel.Mood) key(moodSession) {
+                    MoodPanel(english) { check ->
+                        check.confirm(utcNow())?.let {
+                            onMood(it)
+                            // SetRecommendedWorld: the carousel turns to the recommended world.
+                            selected = if (it.recommended == World.Nature) 1 else 0
+                            panel = SelectionPanel.None
+                        }
+                    }
+                }
+            }
+            AttachmentPanel(id = "settings") {
+                if (panel == SelectionPanel.Settings) {
+                    SettingsPanel(settings, onChange = ::apply, onClose = { panel = SelectionPanel.None })
+                }
+            }
         },
     )
 }
