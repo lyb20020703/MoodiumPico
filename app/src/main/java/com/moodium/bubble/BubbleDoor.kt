@@ -1,0 +1,241 @@
+package com.moodium.bubble
+
+import android.util.Log
+import com.moodium.domain.World
+import com.moodium.spatial.transform
+import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.ecs.ModelComponent
+import com.pico.spatial.core.ecs.PortalComponent
+import com.pico.spatial.core.ecs.PortalWorldComponent
+import com.pico.spatial.core.ecs.resource.MeshResource
+import com.pico.spatial.core.ecs.resource.PortalMaterial
+import com.pico.spatial.core.math.EulerAngles
+import com.pico.spatial.core.math.Vector3
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/**
+ * The mercury door (BubbleWorldController door session) on PICO's native portal: at full energy a chrome droplet
+ * waits beside the bag; pressing it opens the door where the viewer looks, with the world at full size behind it.
+ * Walking through puts the viewer inside the world; walking back out returns to the room. The arrows switch to the
+ * family's other world (the door folds, the world is swapped, it opens again); the cross parks the droplet again.
+ */
+class BubbleDoor(
+    private val scope: CoroutineScope,
+    private val holder: Entity,
+    world: World,
+    private val floorY: Float,
+    private val loadModel: suspend (String) -> Entity?,
+    private val onChanged: () -> Unit = {},
+) {
+    enum class Stage { Hidden, Parked, Opening, Open, Folding, Closing, Inside }
+
+    val worlds = BubbleDoorRules.family(world)
+    var current = worlds.first()
+        private set
+    var stage = Stage.Hidden
+        private set
+    /** Door frame: rim, arrows, cross and the attachment panels hang under it. */
+    val doorRoot = Entity()
+    val droplet = Entity()
+
+    private val portalWorld = Entity()
+    private val portal = Entity()
+    private var worldModel: Entity? = null
+    private var dropletModel: Entity? = null
+    private var pose: DoorPose? = null
+    private var park = Triple(0f, 0f, 0f)
+    private var phase = 0f
+    private var pendingSwitch: BubbleWorld? = null
+    private var inside = false
+    private val eyeHeights = mapOf(
+        BubbleWorld.Forest to 1.339f, BubbleWorld.Snow to 0.369f, BubbleWorld.Candy to 1.4f, BubbleWorld.Mint to 0.56f,
+    )
+
+    init {
+        holder.addChild(portalWorld)
+        holder.addChild(portal)
+        holder.addChild(doorRoot)
+        holder.addChild(droplet)
+        portalWorld.components[PortalWorldComponent::class.java] = PortalWorldComponent()
+        // A 1 x 1.8 m stadium (corner radius = half the width) facing +Z: the door's oval hole.
+        portal.components[ModelComponent::class.java] = ModelComponent(
+            MeshResource.createPlane(BubbleDoorRules.HALF_WIDTH * 2f, BubbleDoorRules.HALF_HEIGHT * 2f, BubbleDoorRules.HALF_WIDTH),
+            PortalMaterial(),
+        )
+        portal.components[PortalComponent::class.java] = PortalComponent(portalWorld, true, false, false, false)
+        // Attachment panels hang under doorRoot and droplet, and PICO does not bring back a panel whose parent was
+        // disabled, so these stay enabled: the door is scaled to nothing and the droplet model is hidden instead.
+        doorRoot.transform().setScaleVector(Vector3(HIDDEN))
+        portal.enabled = false
+        scope.launch {
+            loadModel("DoorRim")?.let { rim -> doorRoot.addChild(rim) }
+            loadModel("DoorArrow")?.let { right ->
+                doorRoot.addChild(right)
+                right.transform().setPosition(Vector3(BubbleDoorRules.arrowX(1), 0f, BubbleDoorRules.CONTROL_FORWARD))
+            }
+            loadModel("DoorArrow")?.let { left ->
+                doorRoot.addChild(left)
+                left.transform()
+                    .setPosition(Vector3(BubbleDoorRules.arrowX(-1), 0f, BubbleDoorRules.CONTROL_FORWARD))
+                    .setEulerAngles(EulerAngles(0f, 180f, 0f))
+            }
+            loadModel("DoorClose")?.let { close ->
+                doorRoot.addChild(close)
+                val (x, y) = BubbleDoorRules.closeOffset()
+                close.transform().setPosition(Vector3(x, y, BubbleDoorRules.CONTROL_FORWARD))
+            }
+            loadModel("DoorDroplet")?.let { drop ->
+                droplet.addChild(drop)
+                drop.enabled = stage == Stage.Parked
+                dropletModel = drop
+            }
+        }
+    }
+
+    /** Energy full and Moodi rescued: the droplet appears beside the bag, closed (only pressing it opens the door). */
+    fun summon(bagX: Float, bagY: Float, bagZ: Float, forwardX: Float, forwardZ: Float) {
+        if (stage != Stage.Hidden) return
+        park = BubbleDoorRules.park(bagX, bagY, bagZ, forwardX, forwardZ)
+        droplet.transform().setPosition(Vector3(park.first, park.second, park.third))
+        dropletModel?.enabled = true
+        stage = Stage.Parked
+        Log.i(TAG, "${current.nameEn}: a closed droplet waits by the bag; press to open")
+        onChanged()
+    }
+
+    /** Press on the droplet: open the door ahead of the viewer. */
+    fun open(headX: Float, headZ: Float, forwardX: Float, forwardZ: Float) {
+        if (stage != Stage.Parked) return
+        val p = BubbleDoorRules.place(headX, headZ, forwardX, forwardZ, floorY)
+        pose = p
+        doorRoot.transform()
+            .setPosition(Vector3(p.centreX, p.centreY, p.centreZ))
+            .setEulerAngles(EulerAngles(0f, p.yaw, 0f))
+            .setScaleVector(Vector3(HIDDEN))
+        portal.transform()
+            .setPosition(Vector3(p.centreX, p.centreY, p.centreZ))
+            .setEulerAngles(EulerAngles(0f, p.yaw, 0f))
+            .setScaleVector(Vector3(0.001f))
+        portal.enabled = true
+        dropletModel?.enabled = false
+        loadWorld(current)
+        stage = Stage.Opening
+        phase = 0f
+        Log.i(TAG, "Door opens on ${current.nameEn}")
+        onChanged()
+    }
+
+    /** An arrow: fold, swap to the family's next world that way, open again. */
+    fun switchWorld(direction: Int) {
+        if (stage != Stage.Open || worlds.size < 2) return
+        pendingSwitch = BubbleDoorRules.next(worlds, current, direction)
+        stage = Stage.Folding
+        phase = 0f
+        onChanged()
+    }
+
+    /** The cross: fold the door and fly the droplet back beside the bag. */
+    fun close() {
+        if (stage != Stage.Open) return
+        stage = Stage.Closing
+        phase = 0f
+        onChanged()
+    }
+
+    fun tick(delta: Float, headX: Float, headZ: Float) {
+        val p = pose
+        when (stage) {
+            Stage.Opening -> {
+                phase += delta / BubbleDoorRules.OPEN_SECONDS
+                setOpen(BubbleDoorRules.ease(phase))
+                if (phase >= 1f) {
+                    stage = Stage.Open
+                    onChanged()
+                }
+            }
+            Stage.Folding -> {
+                phase += delta / BubbleDoorRules.FOLD_SECONDS
+                setOpen(1f - BubbleDoorRules.ease(phase))
+                if (phase >= 1f) {
+                    pendingSwitch?.let { current = it }
+                    pendingSwitch = null
+                    loadWorld(current)
+                    Log.i(TAG, "Door switched to ${current.nameEn}")
+                    stage = Stage.Opening
+                    phase = 0f
+                    onChanged()
+                }
+            }
+            Stage.Closing -> {
+                phase += delta / BubbleDoorRules.FOLD_SECONDS
+                setOpen(1f - BubbleDoorRules.ease(phase))
+                if (phase >= 1f) {
+                    doorRoot.transform().setScaleVector(Vector3(HIDDEN))
+                    portal.enabled = false
+                    worldModel?.destroy()
+                    worldModel = null
+                    dropletModel?.enabled = true
+                    stage = Stage.Parked
+                    Log.i(TAG, "Door folded; the droplet is back by the bag")
+                    onChanged()
+                }
+            }
+            Stage.Open, Stage.Inside -> if (p != null) {
+                val now = BubbleDoorRules.inside(inside, BubbleDoorRules.depthPast(p, headX, headZ))
+                if (now != inside) {
+                    inside = now
+                    setInside(now)
+                    stage = if (now) Stage.Inside else Stage.Open
+                    Log.i(TAG, if (now) "Walked into ${current.nameEn}" else "Walked back into the room")
+                    onChanged()
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    fun clear() {
+        worldModel?.destroy()
+        listOf(portal, portalWorld, doorRoot, droplet).forEach { it.destroy() }
+    }
+
+    private fun setOpen(k: Float) {
+        val s = k.coerceAtLeast(HIDDEN)
+        doorRoot.transform().setScaleVector(Vector3(s))
+        portal.transform().setScaleVector(Vector3(s, s, 1f))
+    }
+
+    /** Inside, the world leaves the portal and surrounds the viewer; outside, it is seen only through the door. */
+    private fun setInside(on: Boolean) {
+        val model = worldModel ?: return
+        if (on) holder.addChild(model) else portalWorld.addChild(model)
+        portal.enabled = !on
+    }
+
+    private fun loadWorld(world: BubbleWorld) {
+        worldModel?.destroy()
+        worldModel = null
+        val p = pose ?: return
+        scope.launch {
+            val model = loadModel(world.model) ?: return@launch
+            if (world != current) {
+                model.destroy()
+                return@launch
+            }
+            val (x, y, z) = BubbleDoorRules.worldOrigin(p, floorY, eyeHeights[world] ?: 1.3f)
+            model.transform()
+                .setPosition(Vector3(x, y, z))
+                .setEulerAngles(EulerAngles(0f, p.yaw, 0f))
+            if (inside) holder.addChild(model) else portalWorld.addChild(model)
+            worldModel = model
+            val bounds = model.getVisualBounds(holder)
+            Log.i(TAG, "${world.nameEn} loaded at ($x, $y, $z), bounds centre ${bounds.center.x},${bounds.center.y},${bounds.center.z} size ${bounds.size.x},${bounds.size.y},${bounds.size.z}, children ${model.getChildren().size}")
+        }
+    }
+
+    private companion object {
+        const val TAG = "MoodiumDoor"
+        const val HIDDEN = 0.0001f
+    }
+}

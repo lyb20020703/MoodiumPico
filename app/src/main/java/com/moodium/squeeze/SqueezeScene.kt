@@ -37,6 +37,14 @@ import com.moodium.domain.World
 import com.moodium.calibration.Point3
 import com.moodium.rescue.MoodiRescue
 import android.content.pm.ApplicationInfo
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.res.painterResource
+import com.moodium.bubble.BubbleDoor
+import com.moodium.bubble.BubbleDoorRules
+import com.moodium.bubble.BubbleWorld
 import com.moodium.room.AmbientCandies
 import com.moodium.room.HandTips
 import com.moodium.room.NatureVines
@@ -165,6 +173,8 @@ fun SqueezeScene(
     var candies by remember { mutableStateOf<AmbientCandies?>(null) }
     var viewerNow by remember { mutableStateOf<ViewerPose?>(null) }
     var vines by remember { mutableStateOf<NatureVines?>(null) }
+    var door by remember { mutableStateOf<BubbleDoor?>(null) }
+    var doorVersion by remember { mutableIntStateOf(0) }
     var eyeNow by remember { mutableStateOf(V3(0f, 1.6f, 0f)) }
     var gazeNow by remember { mutableStateOf(V3(0f, 0f, -1f)) }
     val debuggable = remember { context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 }
@@ -207,6 +217,7 @@ fun SqueezeScene(
             leaves?.clear()
             candies?.clear()
             vines?.clear()
+            door?.clear()
             voice.release()
             roomSounds.release()
             lighting.destroyEntity()
@@ -237,6 +248,7 @@ fun SqueezeScene(
             }
             rescue?.tick()
             vines?.tick(delta)
+            door?.tick(delta, eyeNow.x, eyeNow.z)
             jelly?.let {
                 it.tick(delta, clock)
                 discSpread = it.lastSpread
@@ -299,6 +311,9 @@ fun SqueezeScene(
         }
     }
 
+    // Read doorVersion so the door's panels recompose whenever its stage changes.
+    val doorStage = door?.stage.also { doorVersion }
+    val doorOpen = doorStage == BubbleDoor.Stage.Open || doorStage == BubbleDoor.Stage.Inside
     SpatialView(
         initial = { content, attachments ->
             content.addEntity(light.await())
@@ -372,6 +387,19 @@ fun SqueezeScene(
             } else {
                 candies = AmbientCandies(scope, roomRoot, floorY, Point3(table.x, table.y, table.z), { bagTop }, model::loadModel)
             }
+            val bubbleDoor = BubbleDoor(scope, roomRoot, world, floorY, model::loadModel) { doorVersion++ }
+            door = bubbleDoor
+            fun hang(id: String, parent: Entity, x: Float, y: Float, z: Float) {
+                attachments.entity(id)?.let {
+                    it.transform().setPosition(Vector3(x, y, z))
+                    parent.addChild(it)
+                }
+            }
+            hang("droplet", bubbleDoor.droplet, 0f, 0f, 0.075f)
+            hang("door_name", bubbleDoor.doorRoot, 0f, BubbleDoorRules.nameY(), 0.03f)
+            hang("door_prev", bubbleDoor.doorRoot, BubbleDoorRules.arrowX(-1), 0f, 0.07f)
+            hang("door_next", bubbleDoor.doorRoot, BubbleDoorRules.arrowX(1), 0f, 0.07f)
+            BubbleDoorRules.closeOffset().let { (x, y) -> hang("door_close", bubbleDoor.doorRoot, x, y, 0.07f) }
             room = RoomGrowth(
                 scope = scope,
                 world = world,
@@ -393,6 +421,13 @@ fun SqueezeScene(
                     onRescued = {
                         Log.i(TAG, "Moodi rescued")
                         vines?.unlock()
+                        scope.launch {
+                            // CandyWorldManager.SummonBubbleAtEnergyFull: wait for Moodi to finish speaking.
+                            val until = SystemClock.uptimeMillis() + (BubbleDoorRules.SUMMON_TIMEOUT * 1000).toLong()
+                            while ((voice.isSpeaking || voice.hasPending) && SystemClock.uptimeMillis() < until) delay(100)
+                            val forward = viewerNow ?: viewer
+                            door?.summon(table.x, table.y + bagTop * 0.5f, table.z, forward.forwardX, forward.forwardZ)
+                        }
                     },
                 ).also { it.begin() }
             }
@@ -441,6 +476,24 @@ fun SqueezeScene(
                     )
                 }
             }
+            AttachmentPanel(id = "droplet") {
+                if (doorStage == BubbleDoor.Stage.Parked) DoorControl(if (english) "Open the door" else "打开传送门", 0.14f, doorVersion) {
+                    val v = viewerNow ?: return@DoorControl
+                    door?.open(eyeNow.x, eyeNow.z, v.forwardX, v.forwardZ)
+                }
+            }
+            AttachmentPanel(id = "door_name") {
+                if (doorStage != null && doorStage != BubbleDoor.Stage.Parked && doorStage != BubbleDoor.Stage.Hidden) door?.let { d -> DoorName(d.current, english, doorVersion) }
+            }
+            AttachmentPanel(id = "door_prev") {
+                if (doorOpen) DoorControl(if (english) "Previous world" else "上一个世界", 0.12f, doorVersion) { door?.switchWorld(-1) }
+            }
+            AttachmentPanel(id = "door_next") {
+                if (doorOpen) DoorControl(if (english) "Next world" else "下一个世界", 0.12f, doorVersion) { door?.switchWorld(1) }
+            }
+            AttachmentPanel(id = "door_close") {
+                if (doorOpen) DoorControl(if (english) "Close the door" else "关上传送门", 0.09f, doorVersion) { door?.close() }
+            }
             AttachmentPanel(id = "pad") {
                 SqueezePad(
                     label = if (english) "Squeeze the bag" else "挤压感官袋",
@@ -487,6 +540,40 @@ private fun SqueezePad(label: String, onPress: () -> Unit, onRelease: () -> Unit
                 }
             },
     )
+}
+
+/** An invisible press target over a chrome door part (the chrome itself is a 3D model). */
+@Composable
+private fun DoorControl(label: String, sizeMetres: Float, version: Int, onPress: () -> Unit) {
+    val size = LocalPhysicalLengthConverter.current.lengthToDp(sizeMetres, LengthUnit.Meters)
+    key(version) {
+        Box(
+            Modifier
+                .size(size)
+                .clickable(onClickLabel = label, role = Role.Button) { onPress() }
+                .semantics { contentDescription = label },
+        )
+    }
+}
+
+/** The world's name sprite on top of the lip (choice_world_*). */
+@Composable
+private fun DoorName(world: BubbleWorld, english: Boolean, version: Int) {
+    val context = LocalContext.current
+    val converter = LocalPhysicalLengthConverter.current
+    val id = remember(world, english, version) {
+        context.resources.getIdentifier("${world.sprite}_${if (english) "en" else "zh"}", "drawable", context.packageName)
+    }
+    if (id != 0) {
+        Image(
+            painter = painterResource(id),
+            contentDescription = if (english) world.nameEn else world.nameZh,
+            modifier = Modifier.size(
+                converter.lengthToDp(BubbleDoorRules.LABEL_WIDTH, LengthUnit.Meters),
+                converter.lengthToDp(BubbleDoorRules.LABEL_HEIGHT, LengthUnit.Meters),
+            ),
+        )
+    }
 }
 
 private fun Map<HandJoint.Index, Vector3>.tips(): HandTips? {

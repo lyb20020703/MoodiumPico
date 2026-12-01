@@ -100,16 +100,19 @@ if mode == "leaf":
     quad.data.materials.append(material)
     export(out, [quad])
 
-    # Unity draws these leaves with the unlit particle shader. Carry the tinted texture as emission
-    # and keep the base colour black (alpha only), so room lighting cannot darken them.
+    # Unity draws these leaves with the unlit particle shader (the PICO renderer shows emissive textures black).
     def unlit(doc):
         for mat in doc["materials"]:
             pbr = mat["pbrMetallicRoughness"]
-            mat["emissiveTexture"] = {"index": pbr["baseColorTexture"]["index"]}
-            mat["emissiveFactor"] = [r, g, b]
-            pbr["baseColorFactor"] = [0.0, 0.0, 0.0, a]
+            pbr["baseColorFactor"] = [r, g, b, a]
             pbr["metallicFactor"] = 0.0
             pbr["roughnessFactor"] = 1.0
+            mat.pop("emissiveTexture", None)
+            mat.pop("emissiveFactor", None)
+            mat.setdefault("extensions", {})["KHR_materials_unlit"] = {}
+        used = doc.setdefault("extensionsUsed", [])
+        if "KHR_materials_unlit" not in used:
+            used.append("KHR_materials_unlit")
 
     patch_glb(out, unlit)
 
