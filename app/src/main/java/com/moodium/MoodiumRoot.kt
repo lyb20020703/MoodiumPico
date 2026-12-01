@@ -88,7 +88,7 @@ fun MoodiumJourney() {
             SqueezeScene(
                 world = chosen,
                 english = english,
-                mood = sample?.mood,
+                mood = com.moodium.bubble.BubbleEntryRules.freshMood(sample?.mood, sample?.timestampUtc, java.time.Instant.now()),
                 onStage = { stage -> Log.i(TAG, "Energy stage $stage in $chosen") },
                 onSqueeze = { moods.pinched() },
                 onExit = {

@@ -26,12 +26,13 @@ class BubbleDoor(
     world: World,
     private val floorY: Float,
     private val loadModel: suspend (String) -> Entity?,
+    firstWorld: BubbleWorld? = null,
     private val onChanged: () -> Unit = {},
 ) {
     enum class Stage { Hidden, Parked, Opening, Open, Folding, Closing, Inside }
 
     val worlds = BubbleDoorRules.family(world)
-    var current = worlds.first()
+    var current = firstWorld?.takeIf { it in worlds } ?: worlds.first()
         private set
     var stage = Stage.Hidden
         private set
@@ -42,6 +43,8 @@ class BubbleDoor(
     private val portalWorld = Entity()
     private val portal = Entity()
     private var worldModel: Entity? = null
+    private var worldLoadVersion = 0
+    private var disposed = false
     private var dropletModel: Entity? = null
     private var pose: DoorPose? = null
     private var park = Triple(0f, 0f, 0f)
@@ -173,6 +176,7 @@ class BubbleDoor(
                 if (phase >= 1f) {
                     doorRoot.transform().setScaleVector(Vector3(HIDDEN))
                     portal.enabled = false
+                    worldLoadVersion++
                     worldModel?.destroy()
                     worldModel = null
                     dropletModel?.enabled = true
@@ -182,6 +186,7 @@ class BubbleDoor(
                 }
             }
             Stage.Open, Stage.Inside -> if (p != null) {
+                if (worldModel == null) return
                 val now = BubbleDoorRules.inside(inside, BubbleDoorRules.depthPast(p, headX, headZ))
                 if (now != inside) {
                     inside = now
@@ -196,6 +201,8 @@ class BubbleDoor(
     }
 
     fun clear() {
+        disposed = true
+        worldLoadVersion++
         worldModel?.destroy()
         listOf(portal, portalWorld, doorRoot, droplet).forEach { it.destroy() }
     }
@@ -214,12 +221,13 @@ class BubbleDoor(
     }
 
     private fun loadWorld(world: BubbleWorld) {
+        val version = ++worldLoadVersion
         worldModel?.destroy()
         worldModel = null
         val p = pose ?: return
         scope.launch {
             val model = loadModel(world.model) ?: return@launch
-            if (world != current) {
+            if (disposed || version != worldLoadVersion || world != current) {
                 model.destroy()
                 return@launch
             }

@@ -234,6 +234,8 @@ fun ModePuckRow(
     recommended: SqueezeMode,
     onMode: (SqueezeMode) -> Unit,
     onHelp: () -> Unit,
+    helpSelected: Boolean = false,
+    helpNew: Boolean = false,
 ) {
     // Row centre sits at x = 0.23 m; each puck box is 0.12 m wide.
     Box(Modifier.size(metres(0.46f), metres(0.15f))) {
@@ -243,7 +245,7 @@ fun ModePuckRow(
             }
         }
         Box(Modifier.offset(x = metres(0.23f + 0.17f - 0.06f))) {
-            ModePuck(null, world, english, selected = false, recommended = false, onClick = onHelp)
+            ModePuck(null, world, english, selected = helpSelected, recommended = helpNew, onClick = onHelp)
         }
     }
 }

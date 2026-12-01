@@ -26,6 +26,9 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.moodium.MoodiumPrefs
@@ -44,6 +47,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.res.painterResource
+import com.moodium.audio.AssetAudio
+import com.moodium.audio.BreathAudio
+import com.moodium.bubble.BubbleEntryRules
+import com.moodium.bubble.BubbleNarrator
+import com.moodium.guide.HelpGuideState
+import com.moodium.guide.HelpGuideCard
+import androidx.compose.ui.Alignment
 import com.moodium.bubble.BubbleDoor
 import com.moodium.bubble.BubbleDoorRules
 import com.moodium.bubble.BubbleWorld
@@ -56,6 +66,7 @@ import com.moodium.room.V3
 import com.moodium.spatial.loadRoomSurface
 import com.moodium.room.NatureLeaves
 import com.moodium.room.RoomGrowth
+import com.moodium.room.SqueezeRewards
 import com.moodium.room.RoomSounds
 import com.moodium.voice.MoodiVoice
 import com.moodium.spatial.PERMISSION_HAND_TRACKING
@@ -168,11 +179,19 @@ fun SqueezeScene(
     lighting: IblViewModel = viewModel(),
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val music = remember { AssetAudio(context) }
+    val breathAudio = remember { BreathAudio(context, scope) }
+    val narrator = remember { BubbleNarrator(context, scope, english) }
+    val help = remember { HelpGuideState() }
+    var helpVersion by remember { mutableIntStateOf(0) }
     val prefs = remember { MoodiumPrefs(context) }
     val energy = remember { CandyEnergy() }
     val voice = remember { MoodiVoice(context) { english } }
     val roomSounds = remember(world) { RoomSounds(context, world) }
     var rescue by remember { mutableStateOf<MoodiRescue?>(null) }
+    var rewards by remember { mutableStateOf<SqueezeRewards?>(null) }
+    var showering by remember { mutableStateOf(false) }
     var room by remember { mutableStateOf<RoomGrowth?>(null) }
     var leaves by remember { mutableStateOf<NatureLeaves?>(null) }
     var candies by remember { mutableStateOf<AmbientCandies?>(null) }
@@ -184,6 +203,8 @@ fun SqueezeScene(
     var gazeNow by remember { mutableStateOf(V3(0f, 0f, -1f)) }
     val debuggable = remember { context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 }
     val roomRoot = remember { Entity() }
+    // Effects have no attachment panels; the portal stays outside this hideable subtree.
+    val environmentRoot = remember { Entity() }
     var jelly by remember { mutableStateOf<JellyDome?>(null) }
     var discSpread by remember { mutableFloatStateOf(1f) }
     var discAlpha by remember { mutableFloatStateOf(1f) }
@@ -197,14 +218,16 @@ fun SqueezeScene(
                 onSqueeze()
                 rescue?.notifyPinch()
                 jelly?.press()
+                rewards?.burst()
             }
             onReleased = { jelly?.release() }
+            onBreathInhale = breathAudio::inhale
+            onBreathExhale = breathAudio::exhale
         }
     }
     val light = remember(lighting) { lighting.entity() }
     val anchor = remember { Entity() }
     val handContact = remember { HandContactDetector(SqueezeSensitivity.profile(prefs.squeezeSensitivity)) }
-    val scope = rememberCoroutineScope()
 
     var progress by remember { mutableFloatStateOf(0f) }
     var mode by remember { mutableStateOf(session.mode) }
@@ -219,18 +242,40 @@ fun SqueezeScene(
     DisposableEffect(Unit) {
         context.requestSpatialPermissions()
         session.begin(seconds())
+        music.play("music/${if (world == World.Candy) "candy" else "nature"}.mp3", 0.35f, loop = true)
         onDispose {
             session.stop(seconds())
             rescue?.stop()
+            rewards?.clear()
             room?.clear()
             leaves?.clear()
             candies?.clear()
             vines?.clear()
             door?.clear()
+            narrator.release()
+            breathAudio.stop()
+            music.stop()
             voice.release()
             roomSounds.release()
             lighting.destroyEntity()
         }
+    }
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                music.pause()
+                narrator.leave(immediate = true)
+                breathAudio.stop()
+                voice.stop()
+            } else if (event == Lifecycle.Event.ON_START) {
+                music.resume()
+                door?.takeIf { it.stage == BubbleDoor.Stage.Inside }?.let { narrator.enter(it.current) }
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(session) {
@@ -242,21 +287,27 @@ fun SqueezeScene(
             val delta = (now - last) / 1_000_000_000f
             last = now
             clock += delta
-            session.tick(seconds())
+            session.tick(seconds(), if (world == World.Candy && music.playing) music.musicSeconds else null)
+            breathAudio.tick(delta, voice.isSpeaking || voice.hasPending || narrator.speaking)
+            if (session.mode != SqueezeMode.Breath && mode == SqueezeMode.Breath) breathAudio.stop()
             val value = energy.normalized
             if (value > progress) lastPress = clock
             if (value >= 1f && fullAt < 0f) fullAt = clock
             progress = value
+            val helpState = help.open to help.exploreUnlocked
+            help.tick(value, clock)
+            if (helpState != (help.open to help.exploreUnlocked)) helpVersion++
             rescue?.notifyProgress(value)
             room?.setProgress(value)
-            viewerNow?.let { viewer ->
+            viewerNow?.takeIf { journey.stage != JourneyStage.Bubble }?.let { viewer ->
                 leaves?.setProgress(value)
                 leaves?.tick(delta, viewer)
                 candies?.setProgress(value, viewer)
                 candies?.tick(delta)
+                rewards?.tick(delta, viewer.position)
             }
             rescue?.tick()
-            vines?.tick(delta)
+            if (journey.stage != JourneyStage.Bubble) vines?.tick(delta)
             door?.tick(delta, eyeNow.x, eyeNow.z)
             jelly?.let {
                 it.tick(delta, clock)
@@ -287,7 +338,7 @@ fun SqueezeScene(
                     -2f * (rotation.y * rotation.z - rotation.w * rotation.x),
                     -(1f - 2f * (rotation.x * rotation.x + rotation.y * rotation.y)),
                 ).normalized()
-                room?.viewerMoved(pose)
+                if (journey.stage != JourneyStage.Bubble) room?.viewerMoved(pose)
             }
         } finally {
             provider.stop()
@@ -300,11 +351,15 @@ fun SqueezeScene(
         provider.start()
         try {
             provider.dataFlow.collect { data ->
-                vines?.hands(
+                if (journey.stage != JourneyStage.Bubble) vines?.hands(
                     left = data.left?.let { pose -> roomRoot.localJoints(pose).tips() },
                     right = data.right?.let { pose -> roomRoot.localJoints(pose).tips() },
                     eye = eyeNow,
                     gaze = gazeNow,
+                )
+                if (journey.stage != JourneyStage.Bubble) rewards?.hands(
+                    data.left?.let { roomRoot.localJoints(it).tips() },
+                    data.right?.let { roomRoot.localJoints(it).tips() },
                 )
                 // As Unity's OnCapsulePinched: no squeezing while the viewer is in the bubble world.
                 if (journey.stage != JourneyStage.Bubble) handContact.update(
@@ -330,6 +385,7 @@ fun SqueezeScene(
             content.addEntity(light.await())
             content.addEntity(anchor)
             content.addEntity(roomRoot)
+            roomRoot.addChild(environmentRoot)
             val viewer = readViewer(anchor.getParent())
             val table = findTable(anchor.getParent() ?: anchor, viewer)
             anchor.transform()
@@ -350,6 +406,15 @@ fun SqueezeScene(
                 it.transform()
                     .setPosition(Vector3(0f, 0.003f, -(BAG_DEPTH * 0.5f + PUCK_GAP)))
                     .setEulerAngles(EulerAngles(-90f, 0f, 0f))
+                anchor.addChild(it)
+            }
+            attachments.entity("help")?.let {
+                val half = 0.30f * 660f / 520f * 0.5f
+                val tilt = Math.toRadians(12.0)
+                it.transform()
+                    .setPosition(Vector3(0.17f, 0.02f + half * kotlin.math.cos(tilt).toFloat(),
+                        -(BAG_DEPTH * 0.5f + PUCK_GAP + 0.10f) - half * kotlin.math.sin(tilt).toFloat()))
+                    .setEulerAngles(EulerAngles(-12f, 0f, 0f))
                 anchor.addChild(it)
             }
             val discY = bagTop + DISC_ABOVE_BAG
@@ -380,6 +445,14 @@ fun SqueezeScene(
                     .setQuaternion(Quat(q[0], q[1], q[2], q[3]))
                 roomRoot.addChild(it)
             }
+            attachments.entity("shower")?.let {
+                val dock = WorldDockRules.position(Point3(table.x, table.y + bagTop * 0.5f, table.z),
+                    BAG_WIDTH * 0.5f, viewer.forwardX, viewer.forwardZ)
+                val q = WorldDockRules.facing(dock, viewer.position)
+                it.transform().setPosition(Vector3(dock.x, dock.y + WorldDockRules.PITCH * 0.5f, dock.z))
+                    .setQuaternion(Quat(q[0],q[1],q[2],q[3]))
+                roomRoot.addChild(it)
+            }
             attachments.entity("pad")?.let {
                 it.transform()
                     .setPosition(Vector3(0f, bagTop + 0.004f, 0f))
@@ -389,11 +462,11 @@ fun SqueezeScene(
             val floorY = loadFloorHeight(roomRoot.getParent()) ?: 0f
             viewerNow = viewer
             if (world == World.Nature) {
-                leaves = NatureLeaves(scope, roomRoot, floorY, model::loadModel)
+                leaves = NatureLeaves(scope, environmentRoot, floorY, model::loadModel)
                 val bagCentre = V3(table.x, table.y, table.z)
                 vines = NatureVines(
                     scope = scope,
-                    root = roomRoot,
+                    root = environmentRoot,
                     bag = bagCentre,
                     loadModel = model::loadModel,
                     loadSurface = {
@@ -406,13 +479,29 @@ fun SqueezeScene(
                     voiceBusy = { voice.isSpeaking || voice.hasPending },
                 )
             } else {
-                candies = AmbientCandies(scope, roomRoot, floorY, Point3(table.x, table.y, table.z), { bagTop }, model::loadModel)
+                candies = AmbientCandies(scope, environmentRoot, floorY, Point3(table.x, table.y, table.z), { bagTop }, model::loadModel)
             }
-            val bubbleDoor = BubbleDoor(scope, roomRoot, world, floorY, model::loadModel) {
+            rewards = SqueezeRewards(scope, environmentRoot, world, Point3(table.x,table.y,table.z),
+                bagTop, floorY, viewer.forwardX, viewer.forwardZ, model::loadModel)
+            val bubbleDoor = BubbleDoor(scope, roomRoot, world, floorY, model::loadModel,
+                firstWorld = BubbleEntryRules.first(world, mood)) {
                 doorVersion++
                 // Squeezing pauses inside the bubble world and goes on back in the room.
-                if (door?.stage == BubbleDoor.Stage.Inside) journey.enterBubble()
-                else if (journey.stage == JourneyStage.Bubble) journey.returned()
+                val inside = door?.stage == BubbleDoor.Stage.Inside
+                if (inside && journey.stage != JourneyStage.Bubble) {
+                    journey.enterBubble()
+                    help.close()
+                    helpVersion++
+                    voice.stop()
+                    breathAudio.stop()
+                    door?.let { narrator.enter(it.current) }
+                } else if (!inside && journey.stage == JourneyStage.Bubble) {
+                    journey.returned()
+                    narrator.leave()
+                }
+                environmentRoot.enabled = !inside
+                // PICO cannot restore panels under a disabled parent: scale the bag subtree instead.
+                anchor.transform().setScaleVector(Vector3(if (inside) 0.0001f else 1f))
             }
             door = bubbleDoor
             fun hang(id: String, parent: Entity, x: Float, y: Float, z: Float) {
@@ -426,10 +515,11 @@ fun SqueezeScene(
             hang("door_prev", bubbleDoor.doorRoot, BubbleDoorRules.arrowX(-1), 0f, 0.07f)
             hang("door_next", bubbleDoor.doorRoot, BubbleDoorRules.arrowX(1), 0f, 0.07f)
             BubbleDoorRules.closeOffset().let { (x, y) -> hang("door_close", bubbleDoor.doorRoot, x, y, 0.07f) }
+            val growthRoot = Entity().also { environmentRoot.addChild(it) }
             room = RoomGrowth(
                 scope = scope,
                 world = world,
-                root = roomRoot,
+                root = growthRoot,
                 viewer = viewer,
                 floorY = floorY,
                 loadModel = model::loadModel,
@@ -467,16 +557,40 @@ fun SqueezeScene(
                     english = english,
                     current = mode,
                     recommended = session.recommended,
-                    onMode = { session.requestMode(it) },
-                    onHelp = {},
+                    onMode = {
+                        session.requestMode(it)
+                        help.mode(session.mode)
+                        helpVersion++
+                    },
+                    onHelp = { help.toggle(); helpVersion++ },
+                    helpSelected = help.open,
+                    helpNew = help.newContent,
                 )
             }
+            AttachmentPanel(id = "help") {
+                Box(Modifier.size(
+                    LocalPhysicalLengthConverter.current.lengthToDp(0.30f, LengthUnit.Meters),
+                    LocalPhysicalLengthConverter.current.lengthToDp(0.30f * 660f / 520f, LengthUnit.Meters),
+                ), contentAlignment = Alignment.BottomCenter) {
+                    if (help.open && !inBubble) HelpGuideCard(world, english, help, helpVersion) { helpVersion++ }
+                }
+            }
             AttachmentPanel(id = "dock") {
-                ExitKey(english, visible = placed && !inBubble) {
+                ExitKey(english, visible = placed && !inBubble, yielding = help.open) {
                     val now = seconds()
                     if (WorldDockRules.canPress(now - shownAt, now - lastExit)) {
                         lastExit = now
                         if (journey.requestExit()) onExit()
+                    }
+                }
+            }
+            AttachmentPanel(id = "shower") {
+                ShowerKey(world, english, placed && !inBubble, progress >= 0.999f, showering, help.open) {
+                    val now = seconds()
+                    if (progress >= 0.999f && WorldDockRules.canPress(now - shownAt, now - lastExit)) {
+                        lastExit = now
+                        rewards?.toggleRain()
+                        showering = rewards?.raining == true
                     }
                 }
             }
@@ -598,6 +712,12 @@ private fun DoorControl(label: String, sizeMetres: Float, version: Int, onPress:
 @Composable
 private fun DoorName(world: BubbleWorld, english: Boolean, version: Int) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val music = remember { AssetAudio(context) }
+    val breathAudio = remember { BreathAudio(context, scope) }
+    val narrator = remember { BubbleNarrator(context, scope, english) }
+    val help = remember { HelpGuideState() }
+    var helpVersion by remember { mutableIntStateOf(0) }
     val converter = LocalPhysicalLengthConverter.current
     val id = remember(world, english, version) {
         context.resources.getIdentifier("${world.sprite}_${if (english) "en" else "zh"}", "drawable", context.packageName)

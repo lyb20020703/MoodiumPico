@@ -35,3 +35,6 @@ google-services.json
 
 # Keep the explicitly delivered preview build
 !dist/Moodium-PICO-native-preview.apk
+
+# Locally generated release artifacts and shrinker mappings
+dist/release/

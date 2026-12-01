@@ -70,53 +70,57 @@ object WorldDockRules {
     fun canPress(sinceShown: Double, sinceLast: Double) = sinceShown >= SETTLE_SECONDS && sinceLast >= COOLDOWN
 }
 
-/** The "exit world" capsule; it fades out and takes no input while [visible] is false. */
+/** The exit and reward capsules share the original pressed/gaze artwork and physical hit area. */
 @Composable
-fun ExitKey(english: Boolean, visible: Boolean, onExit: () -> Unit) {
+fun ExitKey(english: Boolean, visible: Boolean, yielding: Boolean = false, onExit: () -> Unit) {
+    DockKey(visible, yielding, enabled = true, label = if (english) "Exit world" else "退出世界", art = { pressed, hovered ->
+        when {
+            english && pressed -> R.drawable.dock_exit_en_pressed
+            english && hovered -> R.drawable.dock_exit_en_gaze
+            english -> R.drawable.dock_exit_en_idle
+            pressed -> R.drawable.dock_exit_zh_pressed
+            hovered -> R.drawable.dock_exit_zh_gaze
+            else -> R.drawable.dock_exit_zh_idle
+        }
+    }, onPress = onExit)
+}
+
+private val showerArt = mapOf(
+    "candy_en" to listOf(R.drawable.dock_shower_locked_candy_en,R.drawable.dock_shower_candy_en_idle,R.drawable.dock_shower_candy_en_gaze,R.drawable.dock_shower_candy_en_pressed,R.drawable.dock_stop_candy_en_idle,R.drawable.dock_stop_candy_en_gaze,R.drawable.dock_stop_candy_en_pressed),
+    "candy_zh" to listOf(R.drawable.dock_shower_locked_candy_zh,R.drawable.dock_shower_candy_zh_idle,R.drawable.dock_shower_candy_zh_gaze,R.drawable.dock_shower_candy_zh_pressed,R.drawable.dock_stop_candy_zh_idle,R.drawable.dock_stop_candy_zh_gaze,R.drawable.dock_stop_candy_zh_pressed),
+    "nature_en" to listOf(R.drawable.dock_shower_locked_nature_en,R.drawable.dock_shower_nature_en_idle,R.drawable.dock_shower_nature_en_gaze,R.drawable.dock_shower_nature_en_pressed,R.drawable.dock_stop_nature_en_idle,R.drawable.dock_stop_nature_en_gaze,R.drawable.dock_stop_nature_en_pressed),
+    "nature_zh" to listOf(R.drawable.dock_shower_locked_nature_zh,R.drawable.dock_shower_nature_zh_idle,R.drawable.dock_shower_nature_zh_gaze,R.drawable.dock_shower_nature_zh_pressed,R.drawable.dock_stop_nature_zh_idle,R.drawable.dock_stop_nature_zh_gaze,R.drawable.dock_stop_nature_zh_pressed)
+)
+
+@Composable
+fun ShowerKey(world: com.moodium.domain.World, english: Boolean, visible: Boolean,
+    unlocked: Boolean, running: Boolean, yielding: Boolean, onPress: () -> Unit) {
+    val key = "${if (world == com.moodium.domain.World.Candy) "candy" else "nature"}_${if (english) "en" else "zh"}"
+    val art = showerArt.getValue(key)
+    DockKey(visible, yielding, unlocked,
+        if (english) { if (running) "Stop shower" else "Start shower" } else { if (running) "停止洒落" else "开始洒落" },
+        art = { pressed, hovered ->
+            art[if (!unlocked) 0 else (if (running) 4 else 1) + (if (pressed) 2 else if (hovered) 1 else 0)]
+        }, onPress = onPress)
+}
+
+@Composable
+private fun DockKey(visible: Boolean, yielding: Boolean, enabled: Boolean, label: String,
+    art: (pressed: Boolean, hovered: Boolean) -> Int, onPress: () -> Unit) {
     val converter = LocalPhysicalLengthConverter.current
-    val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(if (visible) 250 else 180), label = "dock")
+    fun metres(value: Float) = converter.lengthToDp(value, LengthUnit.Meters)
+    val target = if (!visible) 0f else if (yielding) 0.35f else 1f
+    val alpha by animateFloatAsState(target, tween(if (visible) 250 else 180), label = "dock")
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val hovered by source.collectIsHoveredAsState()
-    Box(
-        Modifier.size(
-            converter.lengthToDp(WorldDockRules.ART_WIDTH, LengthUnit.Meters),
-            converter.lengthToDp(WorldDockRules.ART_HEIGHT, LengthUnit.Meters),
-        ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (alpha > 0.01f) {
-            Image(
-                painterResource(
-                    when {
-                        english && pressed -> R.drawable.dock_exit_en_pressed
-                        english && hovered -> R.drawable.dock_exit_en_gaze
-                        english -> R.drawable.dock_exit_en_idle
-                        pressed -> R.drawable.dock_exit_zh_pressed
-                        hovered -> R.drawable.dock_exit_zh_gaze
-                        else -> R.drawable.dock_exit_zh_idle
-                    },
-                ),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(
-                        converter.lengthToDp(WorldDockRules.ART_WIDTH, LengthUnit.Meters),
-                        converter.lengthToDp(WorldDockRules.ART_HEIGHT, LengthUnit.Meters),
-                    )
-                    .alpha(alpha),
-            )
-        }
-        if (visible && alpha > 0.9f) {
-            Box(
-                Modifier
-                    .size(
-                        converter.lengthToDp(WorldDockRules.BUTTON_WIDTH + 2 * WorldDockRules.HIT_PAD, LengthUnit.Meters),
-                        converter.lengthToDp(WorldDockRules.BUTTON_HEIGHT + 2 * WorldDockRules.HIT_PAD, LengthUnit.Meters),
-                    )
-                    .hoverable(source)
-                    .semantics { contentDescription = if (english) "Exit world" else "退出世界" }
-                    .clickable(source, indication = null, role = Role.Button, onClick = onExit),
-            )
-        }
+    Box(Modifier.size(metres(WorldDockRules.ART_WIDTH), metres(WorldDockRules.ART_HEIGHT)), contentAlignment = Alignment.Center) {
+        if (alpha > 0.01f) Image(painterResource(art(pressed,hovered)), contentDescription = if (!enabled) label else null,
+            modifier = Modifier.size(metres(WorldDockRules.ART_WIDTH),metres(WorldDockRules.ART_HEIGHT)).alpha(alpha))
+        if (visible && !yielding && enabled && alpha > 0.9f) Box(
+            Modifier.size(metres(WorldDockRules.BUTTON_WIDTH + 2 * WorldDockRules.HIT_PAD),
+                metres(WorldDockRules.BUTTON_HEIGHT + 2 * WorldDockRules.HIT_PAD))
+                .hoverable(source).semantics { contentDescription = label }
+                .clickable(source, indication = null, role = Role.Button, onClick = onPress))
     }
 }
