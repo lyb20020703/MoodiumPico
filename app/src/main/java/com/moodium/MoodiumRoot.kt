@@ -17,6 +17,8 @@ import com.moodium.mood.MoodContext
 import com.moodium.mood.MoodLog
 import com.moodium.opening.OpeningLanguage
 import com.moodium.opening.OpeningScreen
+import com.moodium.calibration.BagCalibration
+import com.moodium.calibration.BagCalibrationScene
 import com.moodium.domain.World
 import com.moodium.squeeze.SqueezeScene
 import com.moodium.world.WorldSelectionScene
@@ -57,6 +59,7 @@ fun MoodiumJourney() {
     var english by remember { mutableStateOf(prefs.language == OpeningLanguage.English) }
     var world by remember { mutableStateOf<World?>(null) }
     var visit by remember { mutableIntStateOf(0) }
+    var calibration by remember(visit) { mutableStateOf<BagCalibration?>(null) }
     val chosen = world
     // A fresh screen per visit: entities must not be reused after their SpatialView is gone.
     key(visit) {
@@ -84,8 +87,11 @@ fun MoodiumJourney() {
                     world = it
                 },
             )
+        } else if (prefs.hasBag && calibration == null) {
+            BagCalibrationScene(english) { calibration = it }
         } else {
             SqueezeScene(
+                calibration = calibration,
                 world = chosen,
                 english = english,
                 mood = com.moodium.bubble.BubbleEntryRules.freshMood(sample?.mood, sample?.timestampUtc, java.time.Instant.now()),

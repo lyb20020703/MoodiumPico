@@ -9,7 +9,7 @@ import com.pico.spatial.core.math.Vector3
 import kotlin.math.sin
 
 internal data class CompanionHand(val palm: V3, val up: Float, val extended: Int, val tip: V3?)
-internal class PalmCompanion(private val moodi: Entity, private val home: V3, private val say: (String) -> Unit) {
+internal class PalmCompanion(private val moodi: Entity, private var home: V3, private val say: (String) -> Unit) {
     private enum class Stage { Free, Coming, Perched, Leaving }
     private var stage = Stage.Free
     private var side = -1
@@ -23,6 +23,26 @@ internal class PalmCompanion(private val moodi: Entity, private val home: V3, pr
     private var lifted = false
     private var touching = false
     private var pats = 0
+    private var restAnchor: V3? = null
+    private var still = 0f
+    private var restSpoken = false
+    private var previousSpeed = 0f
+    private var shakeCooldown = 0f
+
+    fun follow(eye: V3, gaze: V3, dt: Float, clock: Float, waypoint: V3?) {
+        val flat = V3(gaze.x, 0f, gaze.z).normalized()
+        if (flat.length < .5f) return
+        if (restAnchor?.let { V3(it.x-eye.x,0f,it.z-eye.z).length < .3f } == true) still += dt
+        else { restAnchor = eye; still = 0f; restSpoken = false }
+        val resting = still >= 8f
+        if (resting && !restSpoken && stage == Stage.Free) { say("E1"); restSpoken = true }
+        val right = V3(-flat.z, 0f, flat.x)
+        home = eye + flat * (if (resting) .5f else .65f) + right * .22f +
+            V3.UP * ((if (resting) -.28f else -.45f) + sin(clock*2f)*.015f)
+        if (!resting && waypoint != null) home = waypoint
+        if (stage == Stage.Free) place(position + (home-position)*(1f-kotlin.math.exp(-6f*dt)))
+    }
+
     private var lastEye: V3? = null
     private var lastPalm: V3? = null
 
@@ -102,6 +122,13 @@ internal class PalmCompanion(private val moodi: Entity, private val home: V3, pr
         }
         val velocity = (hand.palm - (lastPalm ?: hand.palm)) * (1f / dt)
         lastPalm = hand.palm
+        shakeCooldown = (shakeCooldown-dt).coerceAtLeast(0f)
+        val speed = velocity.length
+        if (!near && speed > .35f && (speed-previousSpeed)/dt > 2.5f && shakeCooldown == 0f) {
+            say("C5")
+            shakeCooldown = 5f
+        }
+        previousSpeed = speed
         flip = if (!near && hand.up < .2f) flip + dt else 0f
         walk = if (headSpeed > .4f) walk + dt else 0f
         if (walk >= 1.5f) release("D2")

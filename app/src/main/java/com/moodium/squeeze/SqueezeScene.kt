@@ -65,12 +65,15 @@ import com.moodium.guide.HelpGuideState
 import com.moodium.guide.HelpGuideCard
 import androidx.compose.ui.Alignment
 import com.moodium.bubble.BubbleDoor
+import com.moodium.bubble.HandWake
 import com.moodium.bubble.CatchFall
 import com.moodium.bubble.BubbleDoorRules
 import com.moodium.bubble.BubbleWorld
 import com.moodium.room.AmbientCandies
 import com.moodium.room.HandTips
 import com.moodium.room.NatureVines
+import com.moodium.room.WalkGuide
+import com.moodium.room.CandyShell
 import com.moodium.room.RoomSurface
 import com.moodium.room.Tri
 import com.moodium.room.V3
@@ -152,11 +155,11 @@ class SqueezeSceneViewModel : ViewModel() {
 }
 
 /** Scales the bag the way Unity's CalibratedSensoryBagPresentation does and returns its top height. */
-private fun fitSoft(soft: Entity, holder: Entity): Float {
+private fun fitSoft(soft: Entity, holder: Entity, width: Float, depth: Float): Float {
     holder.addChild(soft)
     val size = soft.getVisualBounds(holder).size
-    val widthScale = BAG_WIDTH / maxOf(0.0001f, size.x)
-    val depthScale = BAG_DEPTH / maxOf(0.0001f, size.z)
+    val widthScale = width / maxOf(0.0001f, size.x)
+    val depthScale = depth / maxOf(0.0001f, size.z)
     val thicknessScale = sqrt(maxOf(0.0001f, widthScale * depthScale))
     soft.transform().setScaleVector(Vector3(widthScale, thicknessScale, depthScale))
     val bounds = soft.getVisualBounds(holder)
@@ -165,7 +168,7 @@ private fun fitSoft(soft: Entity, holder: Entity): Float {
 }
 
 /** Finds a table in front of the viewer for up to three seconds, then falls back like TableAnchorFinder. */
-private suspend fun findTable(space: Entity, viewer: ViewerPose): com.moodium.calibration.Point3 {
+internal suspend fun findTable(space: Entity, viewer: ViewerPose): com.moodium.calibration.Point3 {
     val started = SystemClock.uptimeMillis()
     while ((SystemClock.uptimeMillis() - started) / 1000f < TABLE_WAIT_SECONDS) {
         TablePlaneSelector.select(loadTableCandidates(space), viewer)?.let {
@@ -182,6 +185,7 @@ private fun seconds(): Double = SystemClock.uptimeMillis() / 1000.0
 
 @Composable
 fun SqueezeScene(
+    calibration: com.moodium.calibration.BagCalibration? = null,
     world: World,
     english: Boolean,
     mood: Mood?,
@@ -193,10 +197,15 @@ fun SqueezeScene(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val bagWidth = calibration?.width ?: BAG_WIDTH
+    val bagDepth = calibration?.depth ?: BAG_DEPTH
     val music = remember { AssetAudio(context) }
     val wishAudio = remember { AssetAudio(context) }
     val writingAudio = remember { AssetAudio(context) }
     val catchAudio = remember { AssetAudio(context) }
+    var walk by remember { mutableStateOf<WalkGuide?>(null) }
+    var shell by remember { mutableStateOf<CandyShell?>(null) }
+    var handWake by remember { mutableStateOf<HandWake?>(null) }
     var catchFall by remember { mutableStateOf<CatchFall?>(null) }
     val wishFlights = remember { mutableMapOf<String, Pair<Float, Vector3>>() }
     val wishStore = remember { WishStore(context) }
@@ -258,7 +267,7 @@ fun SqueezeScene(
     }
     val light = remember(lighting) { lighting.entity() }
     val anchor = remember { Entity() }
-    val handContact = remember { HandContactDetector(SqueezeSensitivity.profile(prefs.squeezeSensitivity)) }
+    val handContact = remember { HandContactDetector(SqueezeSensitivity.profile(prefs.squeezeSensitivity), bagWidth, bagDepth) }
 
     var progress by remember { mutableFloatStateOf(0f) }
     var mode by remember { mutableStateOf(session.mode) }
@@ -276,6 +285,7 @@ fun SqueezeScene(
         music.play("music/${if (world == World.Candy) "candy" else "nature"}.mp3", 0.35f, loop = true)
         onDispose {
             session.stop(seconds())
+            handWake?.clear()
             rescue?.stop()
             rewards?.clear()
             room?.clear()
@@ -298,6 +308,7 @@ fun SqueezeScene(
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
+                handWake?.stop()
                 music.pause()
                 wishAudio.stop()
                 writingAudio.stop()
@@ -338,13 +349,14 @@ fun SqueezeScene(
             }
             if (helpState != (help.open to help.exploreUnlocked)) helpVersion++
             rescue?.notifyProgress(value)
+            shell?.progress(value)
             room?.setProgress(value)
             viewerNow?.takeIf { journey.stage != JourneyStage.Bubble }?.let { viewer ->
                 leaves?.setProgress(value)
                 leaves?.tick(delta, viewer)
                 candies?.setProgress(value, viewer)
                 candies?.tick(delta)
-                rewards?.tick(delta, viewer.position)
+                rewards?.tick(delta, viewer.position, value)
             }
             val insideDoor = door?.takeIf { it.stage == BubbleDoor.Stage.Inside }
             catchFall?.tick(insideDoor?.current, delta.coerceAtMost(.1f), clock, eyeNow)
@@ -363,6 +375,14 @@ fun SqueezeScene(
                     if (t >= 1f) { wishFlights.remove(wish.id); ringWish(); voice.say("B6") }
                 }
             } else wishFlights.clear()
+            if (journey.stage == JourneyStage.Explore) palmCompanion?.let { companion ->
+                val head = anchor.convertPositionFrom(Vector3(eyeNow.x,eyeNow.y,eyeNow.z),roomRoot)
+                val look = anchor.convertPositionFrom(Vector3(eyeNow.x+gazeNow.x,eyeNow.y+gazeNow.y,eyeNow.z+gazeNow.z),roomRoot)
+                val waypoint = walk?.tick(eyeNow,gazeNow,delta,clock)?.let { point ->
+                    anchor.convertPositionFrom(Vector3(point.x,point.y,point.z),roomRoot).let { V3(it.x,it.y,it.z) }
+                }
+                companion.follow(V3(head.x,head.y,head.z), V3(look.x-head.x,look.y-head.y,look.z-head.z), delta, clock, waypoint)
+            }
             rescue?.tick()
             if (journey.stage != JourneyStage.Bubble) vines?.tick(delta)
             door?.tick(delta, eyeNow.x, eyeNow.y, eyeNow.z)
@@ -425,6 +445,11 @@ fun SqueezeScene(
                     }
                 }
                 if (journey.stage == JourneyStage.Bubble) {
+                    listOf(data.left, data.right).forEachIndexed { index, hand ->
+                        val p = hand?.let { roomRoot.localJoints(it)[HandJoint.Index.PALM] }
+                        handWake?.update(index, p?.let { V3(it.x,it.y,it.z) }, eyeNow, gazeNow,
+                            door.takeUnless { wishEditorOpen }, dt)
+                    }
                     catchFall?.palms?.let { palms ->
                         palms[0] = data.left?.let { roomRoot.localJoints(it).companionHand(false)?.takeIf { it.up > .6f }?.palm }
                         palms[1] = data.right?.let { roomRoot.localJoints(it).companionHand(true)?.takeIf { it.up > .6f }?.palm }
@@ -436,6 +461,14 @@ fun SqueezeScene(
                     eye = eyeNow,
                     gaze = gazeNow,
                 )
+                if (world == World.Candy && journey.stage != JourneyStage.Bubble) {
+                    val fingers = listOfNotNull(data.left, data.right).flatMap { hand ->
+                        val joints = roomRoot.localJoints(hand)
+                        listOf(HandJoint.Index.INDEX_TIP, HandJoint.Index.THUMB_TIP, HandJoint.Index.MIDDLE_TIP)
+                            .mapNotNull { joints[it]?.let { p -> V3(p.x,p.y,p.z) } }
+                    }
+                    room?.touchHouses(fingers)
+                }
                 if (journey.stage != JourneyStage.Bubble) rewards?.hands(
                     data.left?.let { roomRoot.localJoints(it).tips() },
                     data.right?.let { roomRoot.localJoints(it).tips() },
@@ -466,16 +499,16 @@ fun SqueezeScene(
             content.addEntity(roomRoot)
             roomRoot.addChild(environmentRoot)
             val viewer = readViewer(anchor.getParent())
-            val table = findTable(anchor.getParent() ?: anchor, viewer)
+            val table = calibration?.centre ?: findTable(anchor.getParent() ?: anchor, viewer)
             anchor.transform()
                 .setPosition(Vector3(table.x, table.y, table.z))
                 .setEulerAngles(
-                    EulerAngles(0f, Math.toDegrees(atan2(-viewer.forwardX, -viewer.forwardZ).toDouble()).toFloat(), 0f),
+                    EulerAngles(0f, calibration?.yaw ?: Math.toDegrees(atan2(-viewer.forwardX, -viewer.forwardZ).toDouble()).toFloat(), 0f),
                 )
             model.loadSoft(world)?.let { soft ->
                 val holder = Entity()
                 anchor.addChild(holder)
-                bagTop = fitSoft(soft, holder)
+                bagTop = fitSoft(soft, holder, bagWidth, bagDepth)
             }
             attachments.entity("ring")?.let {
                 it.transform().setPosition(Vector3(0f, bagTop + RING_ABOVE_BAG, 0f))
@@ -483,7 +516,7 @@ fun SqueezeScene(
             }
             attachments.entity("pucks")?.let {
                 it.transform()
-                    .setPosition(Vector3(0f, 0.003f, -(BAG_DEPTH * 0.5f + PUCK_GAP)))
+                    .setPosition(Vector3(0f, 0.003f, -(bagDepth * 0.5f + PUCK_GAP)))
                     .setEulerAngles(EulerAngles(-90f, 0f, 0f))
                 anchor.addChild(it)
             }
@@ -492,12 +525,12 @@ fun SqueezeScene(
                 val tilt = Math.toRadians(12.0)
                 it.transform()
                     .setPosition(Vector3(0.17f, 0.02f + half * kotlin.math.cos(tilt).toFloat(),
-                        -(BAG_DEPTH * 0.5f + PUCK_GAP + 0.10f) - half * kotlin.math.sin(tilt).toFloat()))
+                        -(bagDepth * 0.5f + PUCK_GAP + 0.10f) - half * kotlin.math.sin(tilt).toFloat()))
                     .setEulerAngles(EulerAngles(-12f, 0f, 0f))
                 anchor.addChild(it)
             }
             attachments.entity("exploreHint")?.let {
-                it.transform().setPosition(Vector3(0.04f, 0.032f, -(BAG_DEPTH * 0.5f + PUCK_GAP)))
+                it.transform().setPosition(Vector3(0.04f, 0.032f, -(bagDepth * 0.5f + PUCK_GAP)))
                     .setEulerAngles(EulerAngles(-15f, 0f, 0f))
                 anchor.addChild(it)
             }
@@ -516,12 +549,12 @@ fun SqueezeScene(
             }
             jelly = JellyDome(dome?.getParent(), disc, discY, discY)
             attachments.entity("vinetest")?.let {
-                it.transform().setPosition(Vector3(BAG_WIDTH * 0.5f + 0.05f, 0.01f, 0f))
+                it.transform().setPosition(Vector3(bagWidth * 0.5f + 0.05f, 0.01f, 0f))
                 anchor.addChild(it)
             }
             attachments.entity("dock")?.let {
                 val dock = WorldDockRules.position(
-                    Point3(table.x, table.y + bagTop * 0.5f, table.z), BAG_WIDTH * 0.5f, viewer.forwardX, viewer.forwardZ,
+                    Point3(table.x, table.y + bagTop * 0.5f, table.z), bagWidth * 0.5f, viewer.forwardX, viewer.forwardZ,
                 )
                 val q = WorldDockRules.facing(dock, viewer.position)
                 it.transform()
@@ -531,7 +564,7 @@ fun SqueezeScene(
             }
             attachments.entity("shower")?.let {
                 val dock = WorldDockRules.position(Point3(table.x, table.y + bagTop * 0.5f, table.z),
-                    BAG_WIDTH * 0.5f, viewer.forwardX, viewer.forwardZ)
+                    bagWidth * 0.5f, viewer.forwardX, viewer.forwardZ)
                 val q = WorldDockRules.facing(dock, viewer.position)
                 it.transform().setPosition(Vector3(dock.x, dock.y + WorldDockRules.PITCH * 0.5f, dock.z))
                     .setQuaternion(Quat(q[0],q[1],q[2],q[3]))
@@ -563,6 +596,14 @@ fun SqueezeScene(
                     voiceBusy = { voice.isSpeaking || voice.hasPending },
                 )
             } else {
+                scope.launch {
+                    val origin = V3(table.x, table.y, table.z)
+                    while (shell == null) {
+                        val surface = loadRoomSurface(roomRoot.getParent())
+                        if (!surface.isEmpty) shell = CandyShell(environmentRoot, surface, origin)
+                        else delay(5000)
+                    }
+                }
                 candies = AmbientCandies(scope, environmentRoot, floorY, Point3(table.x, table.y, table.z), { bagTop }, model::loadModel)
             }
             rewards = SqueezeRewards(scope, environmentRoot, world, Point3(table.x,table.y,table.z),
@@ -573,6 +614,7 @@ fun SqueezeScene(
                 // Squeezing pauses inside the bubble world and goes on back in the room.
                 val inside = door?.stage == BubbleDoor.Stage.Inside
                 if (inside && journey.stage != JourneyStage.Bubble) {
+                    rewards?.suspendFrost()
                     palmCompanion?.reset()
                     journey.enterBubble()
                     help.close()
@@ -594,6 +636,7 @@ fun SqueezeScene(
                         .setEulerAngles(EulerAngles(0f, wishYaw, 0f))
                 } else if (!inside && journey.stage == JourneyStage.Bubble) {
                     journey.returned()
+                    handWake?.stop()
                     narrator.leave()
                     wishEditorOpen = false
                     wishAudio.stop()
@@ -613,6 +656,7 @@ fun SqueezeScene(
             }
             roomRoot.addChild(wishControls)
             hang("wish", wishControls, 0f, 0f, 0f)
+            handWake = HandWake(context, roomRoot)
             val catchModels = listOf("Snowflake", "ChocoChip", "MintShard").mapNotNull { name ->
                 model.loadModel(name)?.let { name to it }
             }.toMap()
@@ -652,6 +696,10 @@ fun SqueezeScene(
                         if (prefs.consumeHelpFirstVisit(world)) helpPulseAt = maxOf(clock, 1.4f)
                     },
                     onRescued = { hover ->
+                        scope.launch {
+                            val surface = loadRoomSurface(roomRoot.getParent())
+                            if (!surface.isEmpty) walk = WalkGuide(environmentRoot,floorY,surface,world == World.Candy)
+                        }
                         palmCompanion = PalmCompanion(moodi, V3(hover.x,hover.y,hover.z)) { voice.say(it) }
                         Log.i(TAG, "Moodi rescued")
                         vines?.unlock()
@@ -846,7 +894,7 @@ fun SqueezeScene(
                 if (doorOpen) DoorControl(if (english) "Close the door" else "关上传送门", 0.09f, doorVersion) { door?.close() }
             }
             AttachmentPanel(id = "pad") {
-                SqueezePad(
+                SqueezePad(bagWidth, bagDepth,
                     label = if (english) "Squeeze the bag" else "挤压感官袋",
                     onPress = {
                         if (journey.stage != JourneyStage.Bubble) {
@@ -871,11 +919,11 @@ fun SqueezeScene(
 
 /** Invisible touch surface over the bag: a pinch on it counts as a squeeze, holding it as holding the bag. */
 @Composable
-private fun SqueezePad(label: String, onPress: () -> Unit, onRelease: () -> Unit, onAccessibilityTap: () -> Unit) {
+private fun SqueezePad(width: Float, depth: Float, label: String, onPress: () -> Unit, onRelease: () -> Unit, onAccessibilityTap: () -> Unit) {
     val converter = LocalPhysicalLengthConverter.current
     Box(
         Modifier
-            .size(converter.lengthToDp(BAG_WIDTH, LengthUnit.Meters), converter.lengthToDp(BAG_DEPTH, LengthUnit.Meters))
+            .size(converter.lengthToDp(width, LengthUnit.Meters), converter.lengthToDp(depth, LengthUnit.Meters))
             .semantics {
                 contentDescription = label
                 role = Role.Button

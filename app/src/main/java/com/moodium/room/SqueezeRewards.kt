@@ -35,6 +35,10 @@ class SqueezeRewards(
     private val templates = mutableMapOf<String, Entity>()
     private val items = mutableListOf<Item>()
     private val pops = mutableListOf<Pop>()
+    private val dust = mutableListOf<Pop>()
+    private var frostIntensity = 0f
+    private var dustOwed = 0f
+    private var frostComplete = false
     private val jobs = mutableListOf<Job>()
     private val showerCentre = RewardRules.showerCentre(bag, BAG_HALF_WIDTH, forwardX, forwardZ)
     private var owed = 0f
@@ -44,7 +48,7 @@ class SqueezeRewards(
         private set
     init {
         jobs += scope.launch {
-            for (name in RewardRules.models(world) + "WhitePop") {
+            for (name in RewardRules.models(world) + "WhitePop" + if (world == World.Candy) listOf("SugarDust") else emptyList()) {
                 val model = loadModel(name) ?: continue
                 if (closed) { model.destroy(); break }
                 model.enabled = false
@@ -84,9 +88,10 @@ class SqueezeRewards(
             }) disappear(item)
         }
     }
-    fun tick(delta: Float, eye: Point3) {
+    fun tick(delta: Float, eye: Point3, energy: Float) {
         if (closed) return
         val dt = delta.coerceIn(0f,0.05f)
+        if (world == World.Candy) tickFrost(dt, eye, energy)
         if (raining) {
             owed = (owed + dt * RewardRules.RATE).coerceAtMost(1f)
             if (owed >= 1f && items.count { it.shower } < RewardRules.MAX_SHOWER) {
@@ -125,7 +130,50 @@ class SqueezeRewards(
                 .setScaleVector(Vector3(pop.size*(1f-pop.age/pop.lifetime)))
         }
     }
+    fun suspendFrost() {
+        dust.forEach { it.entity.destroy() }
+        dust.clear()
+        dustOwed = 0f
+    }
+
+    private fun tickFrost(dt: Float, eye: Point3, energy: Float) {
+        val template = templates["SugarDust"] ?: return
+        frostIntensity += (energy - frostIntensity).coerceIn(-dt * .22f, dt * .22f)
+        fun smooth(value: Float): Float {
+            val k = value.coerceIn(0f, 1f)
+            return k * k * (3f - 2f * k)
+        }
+        val intensity = frostIntensity
+        val curve = if (intensity < .2f) intensity / .2f * .035f else .035f + .965f * smooth((intensity-.2f)/.8f)
+        val full = smooth((intensity - .82f)/.18f)
+        val rate = 34f * curve + (115f - 34f * curve) * full
+        dustOwed += dt * rate
+        if (energy >= .999f && !frostComplete) { dustOwed += 38f; frostComplete = true }
+        while (dustOwed >= 16f) {
+            dustOwed -= 16f
+            val mesh = template.clone(Entity.CloneOptions(true, true)) ?: break
+            root.addChild(mesh)
+            val position = Point3(eye.x + random.nextFloat() - .5f, eye.y + .6f, eye.z + random.nextFloat() - .5f)
+            mesh.transform().setPosition(Vector3(position.x, position.y, position.z))
+                .setEulerAngles(EulerAngles(0f, random.nextFloat() * 360f, 0f))
+            mesh.enabled = true
+            dust += Pop(mesh, position, Point3((random.nextFloat()-.5f)*.07f,
+                -.03f - random.nextFloat()*.065f - .17f*full, (random.nextFloat()-.5f)*.06f),
+                1f, 4.2f + random.nextFloat()*2.6f - full)
+        }
+        val iterator = dust.iterator()
+        while (iterator.hasNext()) {
+            val batch = iterator.next()
+            batch.age += dt
+            if (batch.age >= batch.lifetime) { batch.entity.destroy(); iterator.remove(); continue }
+            val p = batch.position
+            val v = batch.velocity
+            batch.position = Point3(p.x + v.x*dt, p.y + v.y*dt, p.z + v.z*dt)
+            batch.entity.transform().setPosition(Vector3(batch.position.x,batch.position.y,batch.position.z))
+        }
+    }
     fun clear() {
+        suspendFrost()
         closed=true;raining=false
         jobs.forEach { it.cancel() };jobs.clear();reserved=0
         items.forEach { it.entity.destroy() };items.clear()

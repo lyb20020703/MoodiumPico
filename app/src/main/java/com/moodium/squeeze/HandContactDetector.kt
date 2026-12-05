@@ -9,7 +9,8 @@ import kotlin.math.sqrt
  * Port of Unity's TrackedCapsuleHandCollision for PICO hand joints already expressed in the table frame
  * (x right, y up from the table, z toward the viewer). The bag volume is BAG_WIDTH × top × BAG_DEPTH.
  */
-class HandContactDetector(private var profile: SqueezeSensitivity.Profile) {
+class HandContactDetector(private var profile: SqueezeSensitivity.Profile, private val width: Float = BAG_WIDTH,
+    private val depth: Float = BAG_DEPTH) {
     private val gate = HandContactStabilityGate()
     private val leftPulse = HandSqueezePulse(profile)
     private val rightPulse = HandSqueezePulse(profile)
@@ -65,8 +66,8 @@ class HandContactDetector(private var profile: SqueezeSensitivity.Profile) {
         CONTACT_JOINTS.any { index -> joints[index]?.let { distanceToBag(it, top) <= radius } == true }
 
     private fun distanceToBag(p: Vector3, top: Float): Float {
-        val dx = max(0f, kotlin.math.abs(p.x) - BAG_WIDTH * 0.5f)
-        val dz = max(0f, kotlin.math.abs(p.z) - BAG_DEPTH * 0.5f)
+        val dx = max(0f, kotlin.math.abs(p.x) - width * 0.5f)
+        val dz = max(0f, kotlin.math.abs(p.z) - depth * 0.5f)
         val dy = when {
             p.y > top -> p.y - top
             p.y < 0f -> -p.y

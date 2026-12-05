@@ -147,6 +147,14 @@ class RoomGrowth(
     private val onGrow: (Point3, ViewerPose) -> Unit = { _, _ -> },
 ) {
     private val spawned = mutableSetOf<String>()
+    private val houses = mutableListOf<SoftHouse>()
+    private var touchAt = 0L
+    fun touchHouses(fingers: List<V3>) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now < touchAt) return
+        touchAt = now + 40
+        houses.forEach { it.touch(fingers) }
+    }
     private val trees = mutableListOf<Point3>()
     private val footsteps = ArrayDeque<Pair<Entity, Point3>>()
     private var lastStep: Point3? = null
@@ -198,6 +206,7 @@ class RoomGrowth(
         root.getChildren().forEach { it.destroy() }
         spawned.clear()
         trees.clear()
+        houses.clear()
     }
 
     private suspend fun spawnReward(reward: RoomReward) {
@@ -208,6 +217,10 @@ class RoomGrowth(
         Log.i(TAG, "${reward.model} appeared at ${(reward.progress * 100).toInt()}%")
         onGrow(at, viewer)
         grow(model, reward.size, 0.9f)
+        if (reward.model in setOf("CandyHouse", "CandyLittleHouse")) {
+            runCatching { SoftHouse.create(model, root) }
+                .onFailure { Log.w(TAG, "Could not prepare house for touch", it) }.getOrNull()?.let(houses::add)
+        }
     }
 
     private suspend fun spawnTree(reward: RoomReward, at: Point3) {
