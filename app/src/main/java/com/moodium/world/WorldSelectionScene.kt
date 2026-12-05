@@ -25,6 +25,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import com.moodium.wish.WishButton
+import com.moodium.wish.WishJournal
+import com.moodium.wish.WishStore
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -149,7 +153,7 @@ class WorldSelectionViewModel : ViewModel() {
 }
 
 /** What stands in front of the viewer; Unity keeps the panels mutually exclusive and hides the carousel under them. */
-private enum class SelectionPanel { None, Mood, Settings }
+private enum class SelectionPanel { None, Mood, Settings, Journal }
 
 @Composable
 fun WorldSelectionScene(
@@ -179,6 +183,9 @@ fun WorldSelectionScene(
     }
     var clock by remember { mutableFloatStateOf(0f) }
     var replaying by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val wishStore = remember(context) { WishStore(context) }
+    val journalHolder = remember { Entity() }
     val moodHolder = remember { Entity() }
     val settingsHolder = remember { Entity() }
     val scope = rememberCoroutineScope()
@@ -258,6 +265,8 @@ fun WorldSelectionScene(
             val built = model.build() ?: return@SpatialView
             content.addEntity(built.root)
             content.addEntity(moodHolder)
+            content.addEntity(journalHolder)
+            attachments.entity("journal")?.let { journalHolder.addChild(it) }
             val yaw = placeInFrontOfViewer(built.root)
             built.items.forEachIndexed { index, item ->
                 attachments.entity("slider$index")?.let {
@@ -280,6 +289,7 @@ fun WorldSelectionScene(
             hang("next", 0.70f, 0f, 0.04f)
             hang("mood", 0f, BELOW, 0.08f)
             hang("gear", GEAR_X, BELOW, 0.08f)
+            hang("journalKey", -0.24f, BELOW, 0.08f)
             hang("replay", GEAR_X + COLUMN_PITCH, BELOW, 0.08f)
             // The settings panel opens above the gear, outside the root so the carousel can step back under it.
             content.addEntity(settingsHolder)
@@ -372,6 +382,18 @@ fun WorldSelectionScene(
             AttachmentPanel(id = "gear") {
                 if (idle) GlassKey(R.drawable.settings_btn_idle, R.drawable.settings_btn_pressed, if (english) "Settings" else "设置") {
                     panel = SelectionPanel.Settings
+                }
+            }
+            AttachmentPanel(id = "journalKey") {
+                if (idle) WishButton(if (english) "Wish journal" else "许愿日记") {
+                    panel = SelectionPanel.Journal
+                    scope.launch { placeMoodPanel(journalHolder, journalHolder.getParent()) }
+                }
+            }
+            AttachmentPanel(id = "journal") {
+                if (panel == SelectionPanel.Journal) {
+                    val wishes = remember { runCatching { wishStore.load() }.getOrDefault(emptyList()) }
+                    WishJournal(english, wishes, onClose = { panel = SelectionPanel.None })
                 }
             }
             AttachmentPanel(id = "replay") {

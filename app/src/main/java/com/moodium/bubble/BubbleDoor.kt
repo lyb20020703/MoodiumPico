@@ -35,6 +35,8 @@ class BubbleDoor(
     val worlds = BubbleDoorRules.family(world)
     var current = firstWorld?.takeIf { it in worlds } ?: worlds.first()
         private set
+    val activeLayer: Int get() = if (current == initialWorld) 0 else 1
+    private val initialWorld = current
     var stage = Stage.Hidden
         private set
     /** Door frame: rim, arrows, cross and the attachment panels hang under it. */
@@ -248,6 +250,20 @@ class BubbleDoor(
             else -> Unit
         }
     }
+
+    fun wishPosition(point: Point3): Point3? {
+        val world = worldModel ?: return null
+        val local = world.convertPositionFrom(Vector3(point.x, point.y, point.z), holder)
+        // Store in Unity's handedness so the journal file keeps its existing schema.
+        return Point3(local.x, local.y, -local.z)
+    }
+
+    fun wishRoomPosition(point: Point3): Vector3? {
+        val world = worldModel ?: return null
+        return holder.convertPositionFrom(Vector3(point.x, point.y, -point.z), world)
+    }
+
+    val facingYaw: Float get() = pose?.yaw ?: 0f
 
     fun clear() {
         disposed = true

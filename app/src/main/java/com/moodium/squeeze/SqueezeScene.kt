@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -51,6 +52,13 @@ import com.moodium.audio.AssetAudio
 import com.moodium.audio.BreathAudio
 import com.moodium.bubble.BubbleEntryRules
 import com.moodium.bubble.BubbleNarrator
+import com.moodium.wish.Wish
+import com.moodium.wish.WishButton
+import com.moodium.wish.WishEditor
+import com.moodium.wish.WishJournal
+import com.moodium.wish.WishPendant
+import com.moodium.wish.WishStore
+import com.moodium.wish.wishFolder
 import com.moodium.guide.HelpGuideState
 import com.moodium.guide.HelpGuideCard
 import androidx.compose.ui.Alignment
@@ -82,6 +90,7 @@ import com.pico.spatial.core.ecs.resource.AssetBundle
 import com.pico.spatial.core.math.EulerAngles
 import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
+import com.pico.spatial.sample.welcomespace.R
 import com.pico.spatial.sample.welcomespace.ui.room.IblViewModel
 import com.pico.spatial.tracking.hand.HandJoint
 import com.pico.spatial.tracking.hand.HandPose
@@ -97,6 +106,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
+private const val MAX_WISH_PENDANTS = 12
 private const val TAG = "MoodiumSqueeze"
 private const val TABLE_WAIT_SECONDS = 3f
 private const val RING_ABOVE_BAG = 0.16f
@@ -181,10 +191,22 @@ fun SqueezeScene(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val music = remember { AssetAudio(context) }
+    val wishAudio = remember { AssetAudio(context) }
+    val wishStore = remember { WishStore(context) }
+    var wishEditorOpen by remember { mutableStateOf(false) }
+    var bubbleWishes by remember { mutableStateOf<List<Wish>>(emptyList()) }
+    val wishControls = remember { Entity() }
+    var wishYaw by remember { mutableFloatStateOf(0f) }
+    val wishPendants = remember { List(MAX_WISH_PENDANTS) { Entity() } }
+    fun ringWish() {
+        val family = if (world == World.Candy) "candy" else "nature"
+        wishAudio.play("wish/chime_ring_${family}_0.wav", 0.6f)
+    }
     val breathAudio = remember { BreathAudio(context, scope) }
     val narrator = remember { BubbleNarrator(context, scope, english) }
     val help = remember { HelpGuideState() }
     var helpVersion by remember { mutableIntStateOf(0) }
+    var exploreHintAt by remember { mutableFloatStateOf(-100f) }
     var helpPulseAt by remember { mutableFloatStateOf(-100f) }
     val prefs = remember { MoodiumPrefs(context) }
     val energy = remember { CandyEnergy() }
@@ -256,6 +278,7 @@ fun SqueezeScene(
             narrator.release()
             breathAudio.stop()
             music.stop()
+            wishAudio.stop()
             voice.release()
             roomSounds.release()
             lighting.destroyEntity()
@@ -267,6 +290,7 @@ fun SqueezeScene(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
                 music.pause()
+                wishAudio.stop()
                 narrator.leave(immediate = true)
                 breathAudio.stop()
                 voice.stop()
@@ -297,6 +321,10 @@ fun SqueezeScene(
             progress = value
             val helpState = help.open to help.exploreUnlocked
             help.tick(value, clock)
+            if (!helpState.second && help.exploreUnlocked && journey.stage != JourneyStage.Bubble) {
+                exploreHintAt = clock
+                helpPulseAt = clock
+            }
             if (helpState != (help.open to help.exploreUnlocked)) helpVersion++
             rescue?.notifyProgress(value)
             room?.setProgress(value)
@@ -420,6 +448,11 @@ fun SqueezeScene(
                     .setEulerAngles(EulerAngles(-12f, 0f, 0f))
                 anchor.addChild(it)
             }
+            attachments.entity("exploreHint")?.let {
+                it.transform().setPosition(Vector3(0.04f, 0.032f, -(BAG_DEPTH * 0.5f + PUCK_GAP)))
+                    .setEulerAngles(EulerAngles(-15f, 0f, 0f))
+                anchor.addChild(it)
+            }
             val discY = bagTop + DISC_ABOVE_BAG
             val disc = attachments.entity("video")?.also {
                 it.transform()
@@ -497,10 +530,24 @@ fun SqueezeScene(
                     helpVersion++
                     voice.stop()
                     breathAudio.stop()
-                    door?.let { narrator.enter(it.current) }
+                    door?.let { activeDoor ->
+                        narrator.enter(activeDoor.current)
+                        bubbleWishes = runCatching { wishStore.load() }.getOrDefault(emptyList())
+                            .filter { it.folder == activeDoor.current.wishFolder }
+                    }
+                    val gaze = viewerNow ?: viewer
+                    val forwardX = gaze.forwardX
+                    val forwardZ = gaze.forwardZ
+                    wishYaw = Math.toDegrees(atan2(-forwardX, -forwardZ).toDouble()).toFloat()
+                    wishControls.transform()
+                        .setPosition(Vector3(eyeNow.x + forwardX * 0.75f, eyeNow.y - 0.23f,
+                            eyeNow.z + forwardZ * 0.75f))
+                        .setEulerAngles(EulerAngles(0f, wishYaw, 0f))
                 } else if (!inside && journey.stage == JourneyStage.Bubble) {
                     journey.returned()
                     narrator.leave()
+                    wishEditorOpen = false
+                    wishAudio.stop()
                 }
                 environmentRoot.enabled = !inside
                 // PICO cannot restore panels under a disabled parent: scale the bag subtree instead.
@@ -512,6 +559,12 @@ fun SqueezeScene(
                     it.transform().setPosition(Vector3(x, y, z))
                     parent.addChild(it)
                 }
+            }
+            roomRoot.addChild(wishControls)
+            hang("wish", wishControls, 0f, 0f, 0f)
+            wishPendants.forEachIndexed { index, parent ->
+                roomRoot.addChild(parent)
+                hang("wishPendant$index", parent, 0f, 0f, 0f)
             }
             hang("droplet", bubbleDoor.droplet, 0f, 0f, 0.075f)
             hang("door_name", bubbleDoor.doorRoot, 0f, BubbleDoorRules.nameY(), 0.03f)
@@ -555,7 +608,25 @@ fun SqueezeScene(
                 ).also { it.begin() }
             }
         },
+        update = { _, _ ->
+            val activeDoor = door
+            if (inBubble && activeDoor != null) {
+                bubbleWishes.take(MAX_WISH_PENDANTS).forEachIndexed { index, wish ->
+                    activeDoor.wishRoomPosition(wish.position)?.let { position ->
+                        wishPendants[index].transform().setPosition(position)
+                            .setEulerAngles(EulerAngles(0f, activeDoor.facingYaw - wish.yaw, 0f))
+                    }
+                }
+            }
+        },
         attachments = {
+            repeat(MAX_WISH_PENDANTS) { index ->
+                AttachmentPanel(id = "wishPendant$index") {
+                    if (inBubble && !wishEditorOpen) bubbleWishes.getOrNull(index)?.let { wish ->
+                        key(wish.id) { WishPendant(wish, english, ::ringWish) }
+                    }
+                }
+            }
             AttachmentPanel(id = "ring") { EnergyRing(progress, world, ringAlpha, clock) }
             AttachmentPanel(id = "pucks") {
                 ModePuckRow(
@@ -573,6 +644,21 @@ fun SqueezeScene(
                     helpNew = help.newContent,
                     helpPulseSeconds = clock - helpPulseAt,
                 )
+            }
+            AttachmentPanel(id = "exploreHint") {
+                val elapsed = clock - exploreHintAt
+                if (placed && !inBubble && !help.open && elapsed in 0f..6f) {
+                    val art = when {
+                        world == World.Nature && english -> R.drawable.help_hint_explore_nature_en
+                        world == World.Nature -> R.drawable.help_hint_explore_nature_cn
+                        english -> R.drawable.help_hint_explore_candy_en
+                        else -> R.drawable.help_hint_explore_candy_cn
+                    }
+                    val width = LocalPhysicalLengthConverter.current.lengthToDp(0.17f, LengthUnit.Meters)
+                    val opacity = minOf(elapsed / 0.3f, (6f - elapsed) / 0.6f, 1f)
+                    Image(painterResource(art), null,
+                        Modifier.size(width, width * (150f / 1040f)).alpha(opacity))
+                }
             }
             AttachmentPanel(id = "help") {
                 Box(Modifier.size(
@@ -631,6 +717,46 @@ fun SqueezeScene(
                                 }
                             },
                     )
+                }
+            }
+            AttachmentPanel(id = "wish") {
+                if (inBubble) {
+                    if (wishEditorOpen) {
+                        val presets = remember(english) { wishStore.presets(english) }
+                        WishEditor(english, presets, onClose = { wishEditorOpen = false }) { ink, preset ->
+                            val activeDoor = door ?: return@WishEditor false
+                            val column = bubbleWishes.size % 4
+                            val row = (bubbleWishes.size / 4) % 3
+                            val inRoom = roomRoot.convertPositionFrom(
+                                Vector3(-0.42f + column * 0.24f, 0.28f + row * 0.16f, -0.1f), wishControls,
+                            )
+                            val local = activeDoor.wishPosition(Point3(inRoom.x, inRoom.y, inRoom.z))
+                                ?: return@WishEditor false
+                            runCatching {
+                                wishStore.save(activeDoor.current, activeDoor.activeLayer, local,
+                                    activeDoor.facingYaw - wishYaw, ink, preset)
+                            }.onSuccess {
+                                bubbleWishes = runCatching { wishStore.load() }.getOrDefault(emptyList())
+                                    .filter { it.folder == activeDoor.current.wishFolder }
+                                wishEditorOpen = false
+                                wishAudio.play("wish/chime_release.wav", 0.6f)
+                            }.onFailure { Log.w(TAG, "Could not save wish", it) }.isSuccess
+                        }
+                    } else {
+                        var showingChimes by remember { mutableStateOf(false) }
+                        if (showingChimes) {
+                            WishJournal(english, bubbleWishes, onClose = { showingChimes = false }) {
+                                ringWish()
+                            }
+                        } else {
+                            androidx.compose.foundation.layout.Column {
+                                WishButton(if (english) "Make a wish" else "写下愿望") { wishEditorOpen = true }
+                                if (bubbleWishes.isNotEmpty()) WishButton(if (english) "Wish chimes" else "许愿风铃") {
+                                    showingChimes = true
+                                }
+                            }
+                        }
+                    }
                 }
             }
             AttachmentPanel(id = "droplet") {
@@ -719,13 +845,6 @@ private fun DoorControl(label: String, sizeMetres: Float, version: Int, onPress:
 @Composable
 private fun DoorName(world: BubbleWorld, english: Boolean, version: Int) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val music = remember { AssetAudio(context) }
-    val breathAudio = remember { BreathAudio(context, scope) }
-    val narrator = remember { BubbleNarrator(context, scope, english) }
-    val help = remember { HelpGuideState() }
-    var helpVersion by remember { mutableIntStateOf(0) }
-    var helpPulseAt by remember { mutableFloatStateOf(-100f) }
     val converter = LocalPhysicalLengthConverter.current
     val id = remember(world, english, version) {
         context.resources.getIdentifier("${world.sprite}_${if (english) "en" else "zh"}", "drawable", context.packageName)
