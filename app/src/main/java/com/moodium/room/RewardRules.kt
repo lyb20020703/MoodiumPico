@@ -14,7 +14,7 @@ object RewardRules {
     const val DISSOLVE_SECONDS = 0.22f
     val natureModels = listOf("MiniFlower", "MiniClover", "MiniMushroom")
     val natureSizes = mapOf("MiniFlower" to 0.97761515f, "MiniClover" to 0.97904605f, "MiniMushroom" to 0.99860346f)
-    fun models(world: World) = if (world == World.Candy) AmbientCandyRules.MODELS else natureModels
+    fun models(world: World) = if (world == World.Candy) AmbientCandyRules.MODELS + "Chocolate_Capsule" else natureModels
     fun size(model: String, shower: Boolean): Float = if (model in natureSizes) {
         natureSizes.getValue(model) * if (shower) 0.375f else 0.05f * 1.5f
     } else {
@@ -33,7 +33,7 @@ object RewardRules {
         val angle = range(0f, Math.PI.toFloat() * 2f)
         val side = if (shower) 0.1f else 0.025f
         return AmbientCandy(
-            models(world).random(random),
+            (if (!shower && world == World.Candy) AmbientCandyRules.MODELS else models(world)).random(random),
             Point3(centre.x + range(-side, side), centre.y + if (shower) range(0.45f,0.62f) else 0.025f,
                 centre.z + range(-side,side)),
             Point3(kotlin.math.cos(angle) * if (shower) 0.06f else 0.24f,

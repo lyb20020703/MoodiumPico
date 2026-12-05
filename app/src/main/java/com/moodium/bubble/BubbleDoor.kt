@@ -47,6 +47,8 @@ class BubbleDoor(
 
     private val portalWorld = Entity()
     private val portal = Entity()
+    private var motion: CloudMotion? = null
+    fun ripple() = stage == Stage.Inside && motion?.ripple() == true
     private var worldModel: Entity? = null
     private var worldLoadVersion = 0
     private var disposed = false
@@ -208,6 +210,7 @@ class BubbleDoor(
     }
 
     fun tick(delta: Float, headX: Float, headY: Float, headZ: Float) {
+        motion?.tick(delta,stage == Stage.Inside)
         val p = pose
         when (stage) {
             Stage.Parked -> {
@@ -264,6 +267,7 @@ class BubbleDoor(
                     doorRoot.transform().setScaleVector(Vector3(HIDDEN))
                     portal.enabled = false
                     worldLoadVersion++
+                    motion = null
                     worldModel?.destroy()
                     worldModel = null
                     p?.let { placeDrop(Triple(it.centreX, it.centreY, it.centreZ)) }
@@ -300,6 +304,24 @@ class BubbleDoor(
         }
     }
 
+    fun wishDestination(eye: V3, gaze: V3, occupied: List<Point3>): Point3? {
+        val origin = wishRoomPosition(Point3(0f,0f,0f)) ?: return null
+        val forward = V3(gaze.x,0f,gaze.z).normalized()
+        val rng = kotlin.random.Random.Default
+        repeat(128) {
+            val angle = rng.nextFloat()*6.283185f
+            val direction = V3(kotlin.math.sin(angle),0f,kotlin.math.cos(angle))
+            if ((direction dot forward) > .8660254f) return@repeat
+            val radius = .8f+rng.nextFloat()*.8f
+            val candidate = wishPosition(Point3(origin.x+direction.x*radius,eye.y+.3f+rng.nextFloat()*.5f,
+                origin.z+direction.z*radius)) ?: return null
+            if (occupied.none {
+                V3(it.x,it.y,it.z).distance(V3(candidate.x,candidate.y,candidate.z)) < .35f
+            }) return candidate
+        }
+        return null
+    }
+
     fun wishPosition(point: Point3): Point3? {
         val world = worldModel ?: return null
         val local = world.convertPositionFrom(Vector3(point.x, point.y, point.z), holder)
@@ -317,6 +339,7 @@ class BubbleDoor(
     fun clear() {
         disposed = true
         worldLoadVersion++
+        motion = null
         worldModel?.destroy()
         listOf(portal, portalWorld, doorRoot, droplet).forEach { it.destroy() }
     }
@@ -336,6 +359,7 @@ class BubbleDoor(
 
     private fun loadWorld(world: BubbleWorld) {
         val version = ++worldLoadVersion
+        motion = null
         worldModel?.destroy()
         worldModel = null
         scope.launch {
@@ -351,6 +375,7 @@ class BubbleDoor(
                 .setEulerAngles(EulerAngles(0f, p.yaw, 0f))
             if (inside) holder.addChild(model) else portalWorld.addChild(model)
             worldModel = model
+            motion = CloudMotion(model, current in listOf(BubbleWorld.Candy,BubbleWorld.Mint))
             val bounds = model.getVisualBounds(holder)
             Log.i(TAG, "${world.nameEn} loaded at ($x, $y, $z), bounds centre ${bounds.center.x},${bounds.center.y},${bounds.center.z} size ${bounds.size.x},${bounds.size.y},${bounds.size.z}, children ${model.getChildren().size}")
         }

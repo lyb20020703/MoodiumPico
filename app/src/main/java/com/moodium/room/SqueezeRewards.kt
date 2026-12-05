@@ -26,10 +26,13 @@ class SqueezeRewards(
     forwardX: Float,
     forwardZ: Float,
     private val loadModel: suspend (String) -> Entity?,
+    private val bagHalfWidth: Float = .20f,
+    private val onTouch: (Point3) -> Unit = {},
     private val random: Random = Random.Default,
 ) {
     private data class Item(val body: AmbientCandy, val entity: Entity, val size: Float, val shower: Boolean,
-        var landedFor: Float = 0f, var disappearing: Float = -1f)
+        var landedFor: Float = 0f, var disappearing: Float = -1f,
+        var cracking: Boolean = false)
     private data class Pop(val entity: Entity, var position: Point3, val velocity: Point3, val size: Float,
         val lifetime: Float, var age: Float = 0f)
     private val templates = mutableMapOf<String, Entity>()
@@ -40,7 +43,7 @@ class SqueezeRewards(
     private var dustOwed = 0f
     private var frostComplete = false
     private val jobs = mutableListOf<Job>()
-    private val showerCentre = RewardRules.showerCentre(bag, BAG_HALF_WIDTH, forwardX, forwardZ)
+    private val showerCentre = RewardRules.showerCentre(bag, bagHalfWidth, forwardX, forwardZ)
     private var owed = 0f
     private var reserved = 0
     private var closed = false
@@ -85,7 +88,14 @@ class SqueezeRewards(
         items.forEach { item ->
             if (item.body.age >= 0.2f && item.disappearing < 0 && tips.any {
                 RewardRules.near(item.body.position,it,(item.size * 0.35f).coerceIn(0.035f,0.09f))
-            }) disappear(item)
+            }) {
+                onTouch(item.body.position)
+                if (item.body.model == "Chocolate_Capsule") {
+                    shells(item.entity, true)
+                    item.cracking = com.moodium.world.MoodiAnimator.play(item.entity,"ChocolateCrack")
+                }
+                disappear(item)
+            }
         }
     }
     fun tick(delta: Float, eye: Point3, energy: Float) {
@@ -104,9 +114,11 @@ class SqueezeRewards(
             val item=iterator.next()
             if (item.disappearing >= 0) {
                 item.disappearing += dt
-                val scale=(1f-item.disappearing/RewardRules.DISSOLVE_SECONDS).coerceAtLeast(0.0001f)
+                val crackTime = if (item.cracking) 1.033f else 0f
+                if (item.disappearing < crackTime) continue
+                val scale=(1f-(item.disappearing-crackTime)/RewardRules.DISSOLVE_SECONDS).coerceAtLeast(0.0001f)
                 item.entity.transform().setScaleVector(Vector3(scale))
-                if (item.disappearing >= RewardRules.DISSOLVE_SECONDS) { item.entity.destroy();iterator.remove() }
+                if (item.disappearing >= crackTime+RewardRules.DISSOLVE_SECONDS) { item.entity.destroy();iterator.remove() }
                 continue
             }
             val p=item.body.position
@@ -186,8 +198,16 @@ class SqueezeRewards(
         model.enabled=true
         val holder=Entity();root.addChild(holder);holder.addChild(model)
         val size=RewardRules.size(body.model,shower)
+        if (body.model == "Chocolate_Capsule") shells(model,false)
         fitModel(model,holder,size)
         val item=Item(body,holder,size,shower);items+=item;place(item)
+    }
+    private fun shells(entity: Entity, cracked: Boolean) {
+        when(entity.getName()) {
+            "Shell_Normal" -> entity.enabled = !cracked
+            "Shell_Crack_Pieces_New" -> entity.enabled = cracked
+        }
+        entity.getChildren().forEach { shells(it,cracked) }
     }
     private fun place(item: Item) {
         val p=item.body.position;val r=item.body.rotation
@@ -209,5 +229,4 @@ class SqueezeRewards(
                 0.008f+random.nextFloat()*0.01f,0.26f+random.nextFloat()*0.2f)
         }
     }
-    private companion object { const val BAG_HALF_WIDTH=0.20f }
 }

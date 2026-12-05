@@ -112,7 +112,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
-private const val MAX_WISH_PENDANTS = 12
+private const val MAX_WISH_PENDANTS = 40
 private const val TAG = "MoodiumSqueeze"
 private const val TABLE_WAIT_SECONDS = 3f
 private const val RING_ABOVE_BAG = 0.16f
@@ -211,6 +211,11 @@ fun SqueezeScene(
     val wishStore = remember { WishStore(context) }
     var wishEditorOpen by remember { mutableStateOf(false) }
     var bubbleWishes by remember { mutableStateOf<List<Wish>>(emptyList()) }
+    var nearbyWishes by remember { mutableStateOf<List<Wish>>(emptyList()) }
+    val pendantModels = remember { mutableMapOf<Int,Entity>() }
+    var chimeTemplate by remember { mutableStateOf<Entity?>(null) }
+    val blankChime = remember { Entity() }
+    val nextWishSort = remember { floatArrayOf(0f) }
     val wishControls = remember { Entity() }
     var wishYaw by remember { mutableFloatStateOf(0f) }
     val wishPendants = remember { List(MAX_WISH_PENDANTS) { Entity() } }
@@ -285,6 +290,7 @@ fun SqueezeScene(
         music.play("music/${if (world == World.Candy) "candy" else "nature"}.mp3", 0.35f, loop = true)
         onDispose {
             session.stop(seconds())
+            chimeTemplate?.destroy()
             handWake?.clear()
             rescue?.stop()
             rewards?.clear()
@@ -361,7 +367,17 @@ fun SqueezeScene(
             val insideDoor = door?.takeIf { it.stage == BubbleDoor.Stage.Inside }
             catchFall?.tick(insideDoor?.current, delta.coerceAtMost(.1f), clock, eyeNow)
             if (insideDoor != null) {
-                for ((index, wish) in bubbleWishes.take(MAX_WISH_PENDANTS).withIndex()) {
+                if (clock >= nextWishSort[0]) {
+                    nextWishSort[0] = clock + 2f
+                    val local = insideDoor.wishPosition(Point3(eyeNow.x,eyeNow.y,eyeNow.z))
+                    if (local != null) nearbyWishes = bubbleWishes.sortedBy { wish ->
+                        if (wish.id in wishFlights) -1f else {
+                            val p = wish.position
+                            V3(p.x-local.x,p.y-local.y,p.z-local.z).length
+                        }
+                    }.take(MAX_WISH_PENDANTS)
+                }
+                for ((index, wish) in nearbyWishes.withIndex()) {
                     val flight = wishFlights[wish.id] ?: continue
                     val target = insideDoor.wishRoomPosition(wish.position) ?: continue
                     val elapsed = clock - flight.first
@@ -429,6 +445,7 @@ fun SqueezeScene(
         val provider = HandTrackingProvider()
         provider.start()
         try {
+            val bubblePinch = BooleanArray(2)
             var previous = seconds()
             provider.dataFlow.collect { data ->
                 val now = seconds()
@@ -446,7 +463,22 @@ fun SqueezeScene(
                 }
                 if (journey.stage == JourneyStage.Bubble) {
                     listOf(data.left, data.right).forEachIndexed { index, hand ->
-                        val p = hand?.let { roomRoot.localJoints(it)[HandJoint.Index.PALM] }
+                        val joints = hand?.let { roomRoot.localJoints(it) }
+                        val p = joints?.get(HandJoint.Index.PALM)
+                        val tips = joints?.tips()
+                        val pinch = tips != null && tips.thumb.distance(tips.index) < .035f
+                        if (pinch && !bubblePinch[index] && !wishEditorOpen && tips != null) {
+                            val nearChime = bubbleWishes.take(MAX_WISH_PENDANTS).any { wish ->
+                                door?.wishRoomPosition(wish.position)?.let { w ->
+                                    V3(w.x,w.y-.08f,w.z).distance(tips.index)<.18f
+                                } == true
+                            }
+                            if (!nearChime && door?.ripple() == true) {
+                                val family = if (world == World.Candy) "candy" else "nature"
+                                catchAudio.play("bubble/ripple_$family.wav",.6f)
+                            }
+                        }
+                        bubblePinch[index] = pinch
                         handWake?.update(index, p?.let { V3(it.x,it.y,it.z) }, eyeNow, gazeNow,
                             door.takeUnless { wishEditorOpen }, dt)
                     }
@@ -455,6 +487,7 @@ fun SqueezeScene(
                         palms[1] = data.right?.let { roomRoot.localJoints(it).companionHand(true)?.takeIf { it.up > .6f }?.palm }
                     }
                 }
+                if (journey.stage != JourneyStage.Bubble) bubblePinch.fill(false)
                 if (journey.stage != JourneyStage.Bubble) vines?.hands(
                     left = data.left?.let { pose -> roomRoot.localJoints(pose).tips() },
                     right = data.right?.let { pose -> roomRoot.localJoints(pose).tips() },
@@ -491,7 +524,6 @@ fun SqueezeScene(
     // Read doorVersion so the door's panels recompose whenever its stage changes.
     val doorStage = door?.stage.also { doorVersion }
     val inBubble = doorStage == BubbleDoor.Stage.Inside
-    val doorOpen = doorStage == BubbleDoor.Stage.Open || doorStage == BubbleDoor.Stage.Inside
     SpatialView(
         initial = { content, attachments ->
             content.addEntity(light.await())
@@ -607,7 +639,8 @@ fun SqueezeScene(
                 candies = AmbientCandies(scope, environmentRoot, floorY, Point3(table.x, table.y, table.z), { bagTop }, model::loadModel)
             }
             rewards = SqueezeRewards(scope, environmentRoot, world, Point3(table.x,table.y,table.z),
-                bagTop, floorY, viewer.forwardX, viewer.forwardZ, model::loadModel)
+                bagTop, floorY, viewer.forwardX, viewer.forwardZ, model::loadModel, bagWidth*.5f,
+                onTouch = { at -> roomSounds.playTouch(at) })
             val bubbleDoor = BubbleDoor(scope, roomRoot, world, floorY, model::loadModel,
                 firstWorld = BubbleEntryRules.first(world, mood)) {
                 doorVersion++
@@ -616,6 +649,8 @@ fun SqueezeScene(
                 if (inside && journey.stage != JourneyStage.Bubble) {
                     rewards?.suspendFrost()
                     palmCompanion?.reset()
+                    nearbyWishes = emptyList()
+                    nextWishSort[0] = 0f
                     journey.enterBubble()
                     help.close()
                     helpVersion++
@@ -631,10 +666,11 @@ fun SqueezeScene(
                     val forwardZ = gaze.forwardZ
                     wishYaw = Math.toDegrees(atan2(-forwardX, -forwardZ).toDouble()).toFloat()
                     wishControls.transform()
-                        .setPosition(Vector3(eyeNow.x + forwardX * 0.75f, eyeNow.y - 0.23f,
-                            eyeNow.z + forwardZ * 0.75f))
+                        .setPosition(Vector3(eyeNow.x + forwardX * 0.55f, eyeNow.y - 0.25f,
+                            eyeNow.z + forwardZ * 0.55f))
                         .setEulerAngles(EulerAngles(0f, wishYaw, 0f))
                 } else if (!inside && journey.stage == JourneyStage.Bubble) {
+                    nearbyWishes = emptyList()
                     journey.returned()
                     handWake?.stop()
                     narrator.leave()
@@ -661,10 +697,12 @@ fun SqueezeScene(
                 model.loadModel(name)?.let { name to it }
             }.toMap()
             catchFall = CatchFall(roomRoot, catchModels) { path -> catchAudio.play(path, .5f) }
-            val chime = model.loadModel(if (world == World.Candy) "WishChime_Candy" else "WishChime_Nature")
+            chimeTemplate = model.loadModel(if (world == World.Candy) "WishChime_Candy" else "WishChime_Nature")
+            wishControls.addChild(blankChime)
+            blankChime.transform().setPosition(Vector3(0f,.18f,0f))
+            chimeTemplate?.clone(Entity.CloneOptions(true,true))?.let { blankChime.addChild(it) }
             wishPendants.forEachIndexed { index, parent ->
                 parent.transform().setScaleVector(Vector3(.0001f))
-                chime?.clone(Entity.CloneOptions(true, true))?.let { parent.addChild(it) }
                 roomRoot.addChild(parent)
                 hang("wishPendant$index", parent, 0f, -.14f, .006f)
             }
@@ -717,11 +755,16 @@ fun SqueezeScene(
         },
         update = { _, _ ->
             val activeDoor = door
+            blankChime.enabled = inBubble && !wishEditorOpen
             wishPendants.forEachIndexed { index, parent ->
-                parent.transform().setScaleVector(Vector3(if (inBubble && index < bubbleWishes.size) 1f else .0001f))
+                parent.transform().setScaleVector(Vector3(if (inBubble && index < nearbyWishes.size) 1f else .0001f))
             }
             if (inBubble && activeDoor != null) {
-                bubbleWishes.take(MAX_WISH_PENDANTS).forEachIndexed { index, wish ->
+                nearbyWishes.forEachIndexed { index, wish ->
+                    if (index !in pendantModels) chimeTemplate?.clone(Entity.CloneOptions(true,true))?.let { clone ->
+                        pendantModels[index] = clone
+                        wishPendants[index].addChild(clone)
+                    }
                     if (wish.id !in wishFlights) activeDoor.wishRoomPosition(wish.position)?.let { position ->
                         wishPendants[index].transform().setPosition(position)
                             .setEulerAngles(EulerAngles(0f, activeDoor.facingYaw - wish.yaw, 0f))
@@ -732,14 +775,14 @@ fun SqueezeScene(
         attachments = {
             repeat(MAX_WISH_PENDANTS) { index ->
                 AttachmentPanel(id = "wishPendant$index") {
-                    if (inBubble && !wishEditorOpen) bubbleWishes.getOrNull(index)?.let { wish ->
+                    if (inBubble && !wishEditorOpen) nearbyWishes.getOrNull(index)?.let { wish ->
                         key(wish.id) { WishPendant(wish, english, ::ringWish) }
                     }
                 }
             }
             AttachmentPanel(id = "ring") { EnergyRing(progress, world, ringAlpha, clock) }
             AttachmentPanel(id = "pucks") {
-                ModePuckRow(
+                if (!inBubble) ModePuckRow(
                     world = world,
                     english = english,
                     current = mode,
@@ -838,12 +881,7 @@ fun SqueezeScene(
                             else writingAudio.stop()
                         }, onClose = { wishEditorOpen = false }) { ink, preset ->
                             val activeDoor = door ?: return@WishEditor false
-                            val column = bubbleWishes.size % 4
-                            val row = (bubbleWishes.size / 4) % 3
-                            val inRoom = roomRoot.convertPositionFrom(
-                                Vector3(-0.42f + column * 0.24f, 0.28f + row * 0.16f, -0.1f), wishControls,
-                            )
-                            val local = activeDoor.wishPosition(Point3(inRoom.x, inRoom.y, inRoom.z))
+                            val local = activeDoor.wishDestination(eyeNow,gazeNow,bubbleWishes.map { it.position })
                                 ?: return@WishEditor false
                             runCatching {
                                 wishStore.save(activeDoor.current, activeDoor.activeLayer, local,
@@ -854,6 +892,7 @@ fun SqueezeScene(
                                 bubbleWishes.firstOrNull()?.let { wish ->
                                     wishFlights[wish.id] = clock to roomRoot.convertPositionFrom(Vector3(0f), wishControls)
                                 }
+                                nextWishSort[0] = 0f
                                 wishEditorOpen = false
                                 wishAudio.play("wish/chime_release.wav", 0.6f)
                             }.onFailure { Log.w(TAG, "Could not save wish", it) }.isSuccess
@@ -885,16 +924,16 @@ fun SqueezeScene(
                 if (doorStage != null && doorStage != BubbleDoor.Stage.Parked && doorStage != BubbleDoor.Stage.Hidden) door?.let { d -> DoorName(d.current, english, doorVersion) }
             }
             AttachmentPanel(id = "door_prev") {
-                if (doorOpen) DoorControl(if (english) "Previous world" else "上一个世界", 0.12f, doorVersion) { door?.switchWorld(-1) }
+                if (doorStage == BubbleDoor.Stage.Open) DoorControl(if (english) "Previous world" else "上一个世界", 0.12f, doorVersion) { door?.switchWorld(-1) }
             }
             AttachmentPanel(id = "door_next") {
-                if (doorOpen) DoorControl(if (english) "Next world" else "下一个世界", 0.12f, doorVersion) { door?.switchWorld(1) }
+                if (doorStage == BubbleDoor.Stage.Open) DoorControl(if (english) "Next world" else "下一个世界", 0.12f, doorVersion) { door?.switchWorld(1) }
             }
             AttachmentPanel(id = "door_close") {
-                if (doorOpen) DoorControl(if (english) "Close the door" else "关上传送门", 0.09f, doorVersion) { door?.close() }
+                if (doorStage == BubbleDoor.Stage.Open) DoorControl(if (english) "Close the door" else "关上传送门", 0.09f, doorVersion) { door?.close() }
             }
             AttachmentPanel(id = "pad") {
-                SqueezePad(bagWidth, bagDepth,
+                if (!inBubble) SqueezePad(bagWidth, bagDepth,
                     label = if (english) "Squeeze the bag" else "挤压感官袋",
                     onPress = {
                         if (journey.stage != JourneyStage.Bubble) {

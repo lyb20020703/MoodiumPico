@@ -12,7 +12,32 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Keeps the companion on scanned ground. A missing floor or an obstacle cancels the route. */
-internal class WalkGuide(root: Entity, private val floor: Float, private val room: RoomSurface, candy: Boolean) {
+internal class WalkGuide(root: Entity, private val floor: Float, surface: RoomSurface, candy: Boolean) {
+    // Route checks cast vertical rays only. Bucket the scan once so a floor query visits
+    // triangles under that tile rather than crossing the entire room for every footprint.
+    private val tiles = HashMap<Pair<Int,Int>,MutableList<Tri>>()
+    private val large = mutableListOf<Tri>()
+    private fun tile(value: Float) = kotlin.math.floor(value*2f).toInt()
+    init {
+        for (t in surface.triangles) {
+            val xs=tile(minOf(t.a.x,t.b.x,t.c.x))..tile(maxOf(t.a.x,t.b.x,t.c.x))
+            val zs=tile(minOf(t.a.z,t.b.z,t.c.z))..tile(maxOf(t.a.z,t.b.z,t.c.z))
+            if ((xs.last-xs.first+1).toLong()*(zs.last-zs.first+1) > 256) large += t
+            else for(x in xs) for(z in zs) tiles.getOrPut(x to z) { mutableListOf() }.add(t)
+        }
+    }
+    private fun vertical(origin: V3, direction: V3, limit: Float): SurfaceHit? {
+        var hit: SurfaceHit? = null
+        fun check(tri: Tri) {
+            val distance=tri.ray(origin,direction) ?: return
+            if(distance > limit || distance >= (hit?.distance ?: Float.MAX_VALUE)) return
+            val normal=if ((tri.normal dot direction)>0f) -tri.normal else tri.normal
+            hit=SurfaceHit(origin+direction*distance,normal,distance)
+        }
+        tiles[tile(origin.x) to tile(origin.z)]?.forEach(::check)
+        large.forEach(::check)
+        return hit
+    }
     private val material = UnlitMaterial.create().apply {
         setBaseColor(if(candy) Color4(1f,.62f,.81f,1f) else Color4(.55f,.90f,.67f,1f))
     }
@@ -28,7 +53,7 @@ internal class WalkGuide(root: Entity, private val floor: Float, private val roo
     private var nextCheck = 0f
 
     private fun ground(p: V3): V3? {
-        val hit = room.raycast(V3(p.x,floor+.32f,p.z),-V3.UP,.48f) ?: return null
+        val hit = vertical(V3(p.x,floor+.32f,p.z),-V3.UP,.48f) ?: return null
         return hit.point.takeIf { hit.normal.y > .86f && abs(it.y-floor) < .14f }
     }
 
@@ -41,7 +66,7 @@ internal class WalkGuide(root: Entity, private val floor: Float, private val roo
             val centre = from + direction*(distance*i/count)
             for (offset in listOf(-.2f,0f,.2f)) {
                 val at = ground(centre+side*offset) ?: return false
-                if (room.raycast(at+V3.UP*.12f,V3.UP,1.6f) != null) return false
+                if (vertical(at+V3.UP*.12f,V3.UP,1.6f) != null) return false
             }
         }
         return true
