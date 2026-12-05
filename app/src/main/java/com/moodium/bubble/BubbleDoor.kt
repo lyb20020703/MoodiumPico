@@ -49,6 +49,8 @@ class BubbleDoor(
     private val portal = Entity()
     private var motion: CloudMotion? = null
     fun ripple() = stage == Stage.Inside && motion?.ripple() == true
+    private var preview: Entity? = null
+    private var previewMotion: CloudMotion? = null
     private var worldModel: Entity? = null
     private var worldLoadVersion = 0
     private var disposed = false
@@ -186,7 +188,9 @@ class BubbleDoor(
                     .setEulerAngles(EulerAngles(0f, updated.yaw, 0f))
             }
             val (x,y,z) = BubbleDoorRules.worldOrigin(updated, floorY, eyeHeights.getValue(current))
-            worldModel?.transform()?.setPosition(Vector3(x,y,z))?.setEulerAngles(EulerAngles(0f, updated.yaw, 0f))
+            listOfNotNull(worldModel,preview).forEach {
+                it.transform().setPosition(Vector3(x,y,z)).setEulerAngles(EulerAngles(0f, updated.yaw, 0f))
+            }
             lastHead = null
             passedOpening = false
         }
@@ -210,7 +214,7 @@ class BubbleDoor(
     }
 
     fun tick(delta: Float, headX: Float, headY: Float, headZ: Float) {
-        motion?.tick(delta,stage == Stage.Inside)
+        if (stage == Stage.Inside) motion?.tick(delta,true) else previewMotion?.tick(delta,false)
         val p = pose
         when (stage) {
             Stage.Parked -> {
@@ -267,9 +271,7 @@ class BubbleDoor(
                     doorRoot.transform().setScaleVector(Vector3(HIDDEN))
                     portal.enabled = false
                     worldLoadVersion++
-                    motion = null
-                    worldModel?.destroy()
-                    worldModel = null
+                    discardWorld()
                     p?.let { placeDrop(Triple(it.centreX, it.centreY, it.centreZ)) }
                     dropletModel?.enabled = true
                     stage = Stage.Parking
@@ -339,9 +341,17 @@ class BubbleDoor(
     fun clear() {
         disposed = true
         worldLoadVersion++
-        motion = null
-        worldModel?.destroy()
+        discardWorld()
         listOf(portal, portalWorld, doorRoot, droplet).forEach { it.destroy() }
+    }
+
+    private fun discardWorld() {
+        previewMotion = null
+        motion = null
+        preview?.destroy()
+        preview = null
+        worldModel?.destroy()
+        worldModel = null
     }
 
     private fun setOpen(k: Float) {
@@ -353,15 +363,14 @@ class BubbleDoor(
     /** Inside, the world leaves the portal and surrounds the viewer; outside, it is seen only through the door. */
     private fun setInside(on: Boolean) {
         val model = worldModel ?: return
-        if (on) holder.addChild(model) else portalWorld.addChild(model)
+        model.enabled = on
+        preview?.enabled = !on
         portal.enabled = !on
     }
 
     private fun loadWorld(world: BubbleWorld) {
         val version = ++worldLoadVersion
-        motion = null
-        worldModel?.destroy()
-        worldModel = null
+        discardWorld()
         scope.launch {
             val model = loadModel(world.model) ?: return@launch
             if (disposed || version != worldLoadVersion || world != current) {
@@ -373,7 +382,17 @@ class BubbleDoor(
             model.transform()
                 .setPosition(Vector3(x, y, z))
                 .setEulerAngles(EulerAngles(0f, p.yaw, 0f))
-            if (inside) holder.addChild(model) else portalWorld.addChild(model)
+            // A portal child keeps its portal render mask on this runtime. Keep the surrounding
+            // world in the main scene from birth and give the portal its own mesh-sharing clone.
+            val outside = model.clone(Entity.CloneOptions(true,true))
+            holder.addChild(model)
+            model.enabled = inside
+            outside?.let {
+                portalWorld.addChild(it)
+                it.enabled = !inside
+                previewMotion = CloudMotion(it,current in listOf(BubbleWorld.Candy,BubbleWorld.Mint))
+            }
+            preview = outside
             worldModel = model
             motion = CloudMotion(model, current in listOf(BubbleWorld.Candy,BubbleWorld.Mint))
             val bounds = model.getVisualBounds(holder)

@@ -290,6 +290,7 @@ fun SqueezeScene(
         music.play("music/${if (world == World.Candy) "candy" else "nature"}.mp3", 0.35f, loop = true)
         onDispose {
             session.stop(seconds())
+            catchFall?.clear()
             chimeTemplate?.destroy()
             handWake?.clear()
             rescue?.stop()

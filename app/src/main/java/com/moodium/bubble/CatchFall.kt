@@ -20,6 +20,14 @@ internal class CatchFall(private val root: Entity, private val models: Map<Strin
     private var next = 0f
     val palms = arrayOfNulls<V3>(2)
 
+    fun clear() {
+        pool.forEach { it.mesh.destroy() }
+        pool.clear()
+        models.values.forEach { it.destroy() }
+        palms.fill(null)
+        current = null
+    }
+
     fun tick(world: BubbleWorld?, dt: Float, time: Float, eye: V3) {
         val active = world?.takeIf { it == BubbleWorld.Snow || it == BubbleWorld.Mint }
         if (current != active) {
