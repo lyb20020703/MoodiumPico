@@ -1,6 +1,8 @@
 package com.moodium.bubble
 
 import com.moodium.domain.World
+import com.moodium.calibration.Point3
+import kotlin.math.abs
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -41,6 +43,7 @@ object BubbleDoorRules {
     const val MARGIN = 0.05f
     const val OPEN_SECONDS = 1.1f
     const val FOLD_SECONDS = 0.55f
+    const val ARRIVE_SECONDS = 0.9f
     const val PARK_SECONDS = 0.8f
     const val LABEL_SCALE = 1.6f
     const val LABEL_WIDTH = 0.087f * LABEL_SCALE
@@ -96,6 +99,20 @@ object BubbleDoorRules {
         else -> wasInside
     }
 
+    /** Test where the head's path intersects the rounded opening, not the infinite door plane. */
+    fun crossesOpening(door: DoorPose, from: Point3, to: Point3): Boolean {
+        val start = depthPast(door, from.x, from.z)
+        val end = depthPast(door, to.x, to.z)
+        if (start * end > 0f || start == end) return false
+        val t = start / (start - end)
+        val x = from.x + (to.x - from.x) * t - door.centreX
+        val z = from.z + (to.z - from.z) * t - door.centreZ
+        val height = from.y + (to.y - from.y) * t - door.centreY
+        val side = x * -door.forwardZ + z * door.forwardX
+        val capHeight = (abs(height) - (HALF_HEIGHT - HALF_WIDTH)).coerceAtLeast(0f)
+        return side * side + capHeight * capHeight <= HALF_WIDTH * HALF_WIDTH
+    }
+
     /** Droplet's parking spot beside the bag: up [BUBBLE_LIFT] and [BUBBLE_SIDE] to the viewer's left. */
     fun park(bagX: Float, bagY: Float, bagZ: Float, forwardX: Float, forwardZ: Float): Triple<Float, Float, Float> =
         Triple(bagX + forwardZ * BUBBLE_SIDE, bagY + BUBBLE_LIFT, bagZ - forwardX * BUBBLE_SIDE)
@@ -111,6 +128,23 @@ object BubbleDoorRules {
 
     /** Name sits on top of the lip, just in front of it (door frame, relative to the centre). */
     fun nameY() = HALF_HEIGHT + RIM_OFFSET + RIM_RADIUS * 0.9f + LABEL_HEIGHT * 0.5f - 0.01f
+
+    /** Smooth travel with the original vertical arc, independent of the portal's facing. */
+    fun flight(
+        from: Triple<Float, Float, Float>,
+        to: Triple<Float, Float, Float>,
+        progress: Float,
+        lift: Float,
+    ): Triple<Float, Float, Float> {
+        if (progress <= 0f) return from
+        if (progress >= 1f) return to
+        val t = ease(progress)
+        return Triple(
+            from.first + (to.first - from.first) * t,
+            from.second + (to.second - from.second) * t + sin(progress * PI.toFloat()) * lift,
+            from.third + (to.third - from.third) * t,
+        )
+    }
 
     /** Smoothstep used for every door phase. */
     fun ease(t: Float): Float {

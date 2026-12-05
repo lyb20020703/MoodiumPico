@@ -45,6 +45,13 @@ class MoodiumPrefs(context: Context) {
 
     val paceMultiplier: Int get() = intArrayOf(1, 2, 4)[progressPace]
 
+    fun consumeHelpFirstVisit(world: com.moodium.domain.World): Boolean {
+        val key = "Moodium.WorldGuide.HelpPulse.${if (world == com.moodium.domain.World.Nature) "nature" else "candy"}"
+        if (store.getBoolean(key, false)) return false
+        store.edit().putBoolean(key, true).apply()
+        return true
+    }
+
     fun shouldAskLanguage(): Boolean = askLanguage || !openingCompleted || !store.contains(LANGUAGE)
 
     fun shouldAskBag(): Boolean = askBag || !openingCompleted || !store.contains(HAS_BAG)

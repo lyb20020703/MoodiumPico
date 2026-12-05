@@ -176,6 +176,7 @@ fun ModePuck(
     english: Boolean,
     selected: Boolean,
     recommended: Boolean,
+    pulseSeconds: Float = -1f,
     onClick: () -> Unit,
 ) {
     val accent = SqueezeColors.accent(world)
@@ -192,6 +193,12 @@ fun ModePuck(
         contentAlignment = Alignment.TopCenter,
     ) {
         Box(Modifier.size(metres(0.12f)), contentAlignment = Alignment.Center) {
+            if (mode == null && !selected && pulseSeconds >= 0f && pulseSeconds < 2.4f) {
+                val phase = (pulseSeconds % 1.2f) / 1.2f
+                Image(painterResource(R.drawable.mode_btn_press_ripple), null,
+                    colorFilter = ColorFilter.tint(accent),
+                    modifier = Modifier.size(metres(base * 1.6f * (0.75f + phase * 0.7f))).alpha((1f-phase)*0.85f))
+            }
             if (selected) {
                 Image(
                     painterResource(R.drawable.mode_btn_selected_glow),
@@ -236,6 +243,7 @@ fun ModePuckRow(
     onHelp: () -> Unit,
     helpSelected: Boolean = false,
     helpNew: Boolean = false,
+    helpPulseSeconds: Float = -1f,
 ) {
     // Row centre sits at x = 0.23 m; each puck box is 0.12 m wide.
     Box(Modifier.size(metres(0.46f), metres(0.15f))) {
@@ -245,7 +253,7 @@ fun ModePuckRow(
             }
         }
         Box(Modifier.offset(x = metres(0.23f + 0.17f - 0.06f))) {
-            ModePuck(null, world, english, selected = helpSelected, recommended = helpNew, onClick = onHelp)
+            ModePuck(null, world, english, selected = helpSelected, recommended = helpNew, onClick = onHelp, pulseSeconds = helpPulseSeconds)
         }
     }
 }

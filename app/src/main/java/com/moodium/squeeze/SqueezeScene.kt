@@ -185,6 +185,7 @@ fun SqueezeScene(
     val narrator = remember { BubbleNarrator(context, scope, english) }
     val help = remember { HelpGuideState() }
     var helpVersion by remember { mutableIntStateOf(0) }
+    var helpPulseAt by remember { mutableFloatStateOf(-100f) }
     val prefs = remember { MoodiumPrefs(context) }
     val energy = remember { CandyEnergy() }
     val voice = remember { MoodiVoice(context) { english } }
@@ -308,7 +309,7 @@ fun SqueezeScene(
             }
             rescue?.tick()
             if (journey.stage != JourneyStage.Bubble) vines?.tick(delta)
-            door?.tick(delta, eyeNow.x, eyeNow.z)
+            door?.tick(delta, eyeNow.x, eyeNow.y, eyeNow.z)
             jelly?.let {
                 it.tick(delta, clock)
                 discSpread = it.lastSpread
@@ -346,7 +347,9 @@ fun SqueezeScene(
     }
 
     LaunchedEffect(placed) {
-        if (!placed || !context.hasPermission(PERMISSION_HAND_TRACKING)) return@LaunchedEffect
+        if (!placed) return@LaunchedEffect
+        // The permission dialog can outlast table placement on the first visit.
+        while (!context.hasPermission(PERMISSION_HAND_TRACKING)) delay(250)
         val provider = HandTrackingProvider()
         provider.start()
         try {
@@ -534,6 +537,9 @@ fun SqueezeScene(
                     dome = Vector3(0f, bagTop, 0f),
                     voice = voice,
                     now = { SystemClock.uptimeMillis() / 1000f },
+                    onIntroFinished = {
+                        if (prefs.consumeHelpFirstVisit(world)) helpPulseAt = maxOf(clock, 1.4f)
+                    },
                     onRescued = {
                         Log.i(TAG, "Moodi rescued")
                         vines?.unlock()
@@ -565,6 +571,7 @@ fun SqueezeScene(
                     onHelp = { help.toggle(); helpVersion++ },
                     helpSelected = help.open,
                     helpNew = help.newContent,
+                    helpPulseSeconds = clock - helpPulseAt,
                 )
             }
             AttachmentPanel(id = "help") {
@@ -718,6 +725,7 @@ private fun DoorName(world: BubbleWorld, english: Boolean, version: Int) {
     val narrator = remember { BubbleNarrator(context, scope, english) }
     val help = remember { HelpGuideState() }
     var helpVersion by remember { mutableIntStateOf(0) }
+    var helpPulseAt by remember { mutableFloatStateOf(-100f) }
     val converter = LocalPhysicalLengthConverter.current
     val id = remember(world, english, version) {
         context.resources.getIdentifier("${world.sprite}_${if (english) "en" else "zh"}", "drawable", context.packageName)

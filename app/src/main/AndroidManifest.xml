@@ -75,9 +75,6 @@
                 android:value="0" />
 
         </activity>
-
-        <meta-data android:name="icon.3d.list" android:resource="@array/icon_3d_list" />
-        <meta-data android:name="icon.sdf.list" android:resource="@array/icon_sdf_list" />
     </application>
 
 </manifest>

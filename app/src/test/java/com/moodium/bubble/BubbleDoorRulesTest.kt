@@ -1,6 +1,7 @@
 package com.moodium.bubble
 
 import com.moodium.domain.World
+import com.moodium.calibration.Point3
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -43,6 +44,18 @@ class BubbleDoorRulesTest {
         assertTrue(BubbleDoorRules.inside(false, BubbleDoorRules.depthPast(door, 0f, -1.35f)))
         assertTrue(BubbleDoorRules.inside(true, BubbleDoorRules.depthPast(door, 0f, -1.23f)))
         assertFalse(BubbleDoorRules.inside(true, BubbleDoorRules.depthPast(door, 0f, -1.1f)))
+    }
+
+    @Test
+    fun onlyAPathThroughTheRoundedOpeningCounts() {
+        val door = BubbleDoorRules.place(0f, 0f, 0f, -1f, 0f)
+        fun crosses(x: Float, y: Float) = BubbleDoorRules.crossesOpening(
+            door, Point3(x, y, -1.1f), Point3(x, y, -1.4f),
+        )
+        assertTrue(crosses(0f, 1.65f))
+        assertFalse(crosses(0.65f, 1.65f))
+        assertFalse(crosses(0.45f, 1.9f))
+        assertFalse(crosses(0f, 2.1f))
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.moodium.bubble
 
 import android.util.Log
 import com.moodium.domain.World
+import com.moodium.calibration.Point3
 import com.moodium.spatial.transform
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.ModelComponent
@@ -29,7 +30,7 @@ class BubbleDoor(
     firstWorld: BubbleWorld? = null,
     private val onChanged: () -> Unit = {},
 ) {
-    enum class Stage { Hidden, Parked, Opening, Open, Folding, Closing, Inside }
+    enum class Stage { Hidden, Parked, Arriving, Opening, Open, Folding, Closing, Parking, Inside }
 
     val worlds = BubbleDoorRules.family(world)
     var current = firstWorld?.takeIf { it in worlds } ?: worlds.first()
@@ -49,8 +50,18 @@ class BubbleDoor(
     private var pose: DoorPose? = null
     private var park = Triple(0f, 0f, 0f)
     private var phase = 0f
+    private var parkedTime = 0f
+    private var arrivalStart = park
+
+    private fun parkedPosition() = park.copy(second = park.second + kotlin.math.sin(parkedTime * 1.6f) * 0.012f)
+
+    private fun placeDrop(position: Triple<Float, Float, Float>) {
+        droplet.transform().setPosition(Vector3(position.first, position.second, position.third))
+    }
     private var pendingSwitch: BubbleWorld? = null
     private var inside = false
+    private var lastHead: Point3? = null
+    private var passedOpening = false
     private val eyeHeights = mapOf(
         BubbleWorld.Forest to 1.339f, BubbleWorld.Snow to 0.369f, BubbleWorld.Candy to 1.4f, BubbleWorld.Mint to 0.56f,
     )
@@ -90,7 +101,7 @@ class BubbleDoor(
             }
             loadModel("DoorDroplet")?.let { drop ->
                 droplet.addChild(drop)
-                drop.enabled = stage == Stage.Parked
+                drop.enabled = stage in setOf(Stage.Parked, Stage.Arriving, Stage.Parking)
                 dropletModel = drop
             }
         }
@@ -100,7 +111,7 @@ class BubbleDoor(
     fun summon(bagX: Float, bagY: Float, bagZ: Float, forwardX: Float, forwardZ: Float) {
         if (stage != Stage.Hidden) return
         park = BubbleDoorRules.park(bagX, bagY, bagZ, forwardX, forwardZ)
-        droplet.transform().setPosition(Vector3(park.first, park.second, park.third))
+        placeDrop(park)
         dropletModel?.enabled = true
         stage = Stage.Parked
         Log.i(TAG, "${current.nameEn}: a closed droplet waits by the bag; press to open")
@@ -120,10 +131,9 @@ class BubbleDoor(
             .setPosition(Vector3(p.centreX, p.centreY, p.centreZ))
             .setEulerAngles(EulerAngles(0f, p.yaw, 0f))
             .setScaleVector(Vector3(0.001f))
-        portal.enabled = true
-        dropletModel?.enabled = false
         loadWorld(current)
-        stage = Stage.Opening
+        arrivalStart = parkedPosition()
+        stage = Stage.Arriving
         phase = 0f
         Log.i(TAG, "Door opens on ${current.nameEn}")
         onChanged()
@@ -146,14 +156,40 @@ class BubbleDoor(
         onChanged()
     }
 
-    fun tick(delta: Float, headX: Float, headZ: Float) {
+    fun tick(delta: Float, headX: Float, headY: Float, headZ: Float) {
         val p = pose
         when (stage) {
+            Stage.Parked -> {
+                parkedTime += delta
+                placeDrop(parkedPosition())
+            }
+            Stage.Arriving, Stage.Parking -> {
+                val doorPose = p ?: return
+                val centre = Triple(doorPose.centreX, doorPose.centreY, doorPose.centreZ)
+                val arriving = stage == Stage.Arriving
+                phase += delta / if (arriving) BubbleDoorRules.ARRIVE_SECONDS else BubbleDoorRules.PARK_SECONDS
+                placeDrop(if (arriving) BubbleDoorRules.flight(arrivalStart, centre, phase, 0.08f)
+                    else BubbleDoorRules.flight(centre, park, phase, 0.12f))
+                if (phase >= 1f) {
+                    if (arriving) {
+                        dropletModel?.enabled = false
+                        portal.enabled = true
+                        stage = Stage.Opening
+                    } else {
+                        parkedTime = 0f
+                        stage = Stage.Parked
+                    }
+                    phase = 0f
+                    onChanged()
+                }
+            }
             Stage.Opening -> {
                 phase += delta / BubbleDoorRules.OPEN_SECONDS
                 setOpen(BubbleDoorRules.ease(phase))
                 if (phase >= 1f) {
                     stage = Stage.Open
+                    lastHead = Point3(headX, headY, headZ)
+                    passedOpening = false
                     onChanged()
                 }
             }
@@ -179,16 +215,29 @@ class BubbleDoor(
                     worldLoadVersion++
                     worldModel?.destroy()
                     worldModel = null
+                    p?.let { placeDrop(Triple(it.centreX, it.centreY, it.centreZ)) }
                     dropletModel?.enabled = true
-                    stage = Stage.Parked
-                    Log.i(TAG, "Door folded; the droplet is back by the bag")
+                    stage = Stage.Parking
+                    phase = 0f
                     onChanged()
                 }
             }
             Stage.Open, Stage.Inside -> if (p != null) {
                 if (worldModel == null) return
-                val now = BubbleDoorRules.inside(inside, BubbleDoorRules.depthPast(p, headX, headZ))
-                if (now != inside) {
+                val head = Point3(headX, headY, headZ)
+                val depth = BubbleDoorRules.depthPast(p, headX, headZ)
+                lastHead?.let { previous ->
+                    val before = BubbleDoorRules.depthPast(p, previous.x, previous.z)
+                    if ((!inside && before <= 0f && depth > 0f) ||
+                        (inside && before >= 0f && depth < 0f)) {
+                        passedOpening = BubbleDoorRules.crossesOpening(p, previous, head)
+                    }
+                }
+                lastHead = head
+                if ((!inside && depth < 0f) || (inside && depth > 0f)) passedOpening = false
+                val now = BubbleDoorRules.inside(inside, depth)
+                if (passedOpening && now != inside) {
+                    passedOpening = false
                     inside = now
                     setInside(now)
                     stage = if (now) Stage.Inside else Stage.Open

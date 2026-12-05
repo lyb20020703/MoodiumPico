@@ -2,6 +2,7 @@ package com.moodium.world
 
 import android.util.Log
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -22,6 +23,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,6 +44,10 @@ import com.moodium.mood.RecommendationTag
 import com.moodium.opening.OpeningLanguage
 import com.moodium.spatial.readViewer
 import com.moodium.spatial.transform
+import com.moodium.spatial.viewerPose
+import com.pico.spatial.tracking.hmd.HMDTrackingProvider
+import com.pico.spatial.ui.platform.LengthUnit
+import com.pico.spatial.ui.platform.LocalPhysicalLengthConverter
 import com.moodium.utcNow
 import com.pico.spatial.sample.welcomespace.R
 import com.pico.spatial.core.ecs.Entity
@@ -213,6 +220,38 @@ fun WorldSelectionScene(
     }
 
     val idle = panel == SelectionPanel.None && committed < 0 && !replaying
+    var swiping by remember { mutableStateOf(false) }
+    val carouselRoot = scene?.root
+    LaunchedEffect(carouselRoot, idle, swiping) {
+        val root = carouselRoot ?: return@LaunchedEffect
+        if (!idle || swiping) return@LaunchedEffect
+        val space = root.getParent() ?: return@LaunchedEffect
+        val provider = HMDTrackingProvider()
+        provider.start()
+        try {
+            provider.dataFlow.collect { sample ->
+                val head = space.convertPositionFrom(sample.hmdPose.position, null)
+                val gaze = viewerPose(head, space.convertRotationFrom(sample.hmdPose.rotation, null))
+                val centre = space.convertPositionFrom(Vector3(0f, 0f, 0f), root)
+                val dx = centre.x - head.x
+                val dz = centre.z - head.z
+                val distance = kotlin.math.hypot(dx, dz)
+                val threshold = kotlin.math.cos(Math.toRadians(WorldCarouselLayout.RECENTER_ANGLE.toDouble()))
+                if (distance > 0.01f && (dx * gaze.forwardX + dz * gaze.forwardZ) / distance < threshold) {
+                    root.transform()
+                        .setPosition(Vector3(head.x + gaze.forwardX * WorldCarouselLayout.DISTANCE,
+                            head.y - WorldCarouselLayout.DROP_BELOW_EYES,
+                            head.z + gaze.forwardZ * WorldCarouselLayout.DISTANCE))
+                        .setEulerAngles(EulerAngles(0f, yawOf(gaze), 0f))
+                    settingsHolder.transform()
+                        .setPosition(settingsHolder.convertPositionFrom(Vector3(GEAR_X, BELOW + SettingsLayout.ABOVE_KEY, 0.08f), root))
+                        .setEulerAngles(EulerAngles(0f, yawOf(gaze), 0f))
+                }
+            }
+        } finally {
+            provider.stop()
+        }
+    }
     SpatialView(
         initial = { content, attachments ->
             content.addEntity(light.await())
@@ -236,6 +275,7 @@ fun WorldSelectionScene(
                     built.root.addChild(it)
                 }
             }
+            hang("swipe", 0f, 0f, 0.25f)
             hang("previous", -0.70f, 0f, 0.04f)
             hang("next", 0.70f, 0f, 0.04f)
             hang("mood", 0f, BELOW, 0.08f)
@@ -289,6 +329,36 @@ fun WorldSelectionScene(
                     )
                 }
                 AttachmentPanel(id = "tag$index") { if (sample?.recommended == world) RecommendationTag(english) }
+            }
+            AttachmentPanel(id = "swipe") {
+                if (idle) {
+                    val converter = LocalPhysicalLengthConverter.current
+                    val density = LocalDensity.current
+                    val thresholdPx = with(density) {
+                        converter.lengthToDp(WorldCarouselLayout.SWIPE_THRESHOLD, LengthUnit.Meters).toPx()
+                    }
+                    Box(Modifier
+                        .size(converter.lengthToDp(0.52f, LengthUnit.Meters),
+                            converter.lengthToDp(0.30f, LengthUnit.Meters))
+                        .pointerInput(selected, thresholdPx) {
+                            var drag = 0f
+                            try {
+                                detectHorizontalDragGestures(
+                                    onDragStart = { drag = 0f; swiping = true },
+                                    onDragCancel = { swiping = false },
+                                    onDragEnd = {
+                                        swiping = false
+                                        selected = WorldCarouselLayout.resolveSwipe(
+                                            selected, drag, threshold = thresholdPx,
+                                        )
+                                    },
+                                    onHorizontalDrag = { change, amount -> change.consume(); drag += amount },
+                                )
+                            } finally {
+                                swiping = false
+                            }
+                        })
+                }
             }
             AttachmentPanel(id = "previous") { if (idle) ArrowButton("‹", "Previous World") { selected = 0 } }
             AttachmentPanel(id = "next") { if (idle) ArrowButton("›", "Next World") { selected = 1 } }
