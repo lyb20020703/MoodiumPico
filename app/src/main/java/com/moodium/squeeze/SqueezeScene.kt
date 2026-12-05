@@ -41,6 +41,8 @@ import com.moodium.domain.Mood
 import com.moodium.domain.World
 import com.moodium.domain.WorldJourney
 import com.moodium.calibration.Point3
+import com.moodium.rescue.CompanionHand
+import com.moodium.rescue.PalmCompanion
 import com.moodium.rescue.MoodiRescue
 import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.Image
@@ -63,6 +65,7 @@ import com.moodium.guide.HelpGuideState
 import com.moodium.guide.HelpGuideCard
 import androidx.compose.ui.Alignment
 import com.moodium.bubble.BubbleDoor
+import com.moodium.bubble.CatchFall
 import com.moodium.bubble.BubbleDoorRules
 import com.moodium.bubble.BubbleWorld
 import com.moodium.room.AmbientCandies
@@ -192,6 +195,10 @@ fun SqueezeScene(
     val scope = rememberCoroutineScope()
     val music = remember { AssetAudio(context) }
     val wishAudio = remember { AssetAudio(context) }
+    val writingAudio = remember { AssetAudio(context) }
+    val catchAudio = remember { AssetAudio(context) }
+    var catchFall by remember { mutableStateOf<CatchFall?>(null) }
+    val wishFlights = remember { mutableMapOf<String, Pair<Float, Vector3>>() }
     val wishStore = remember { WishStore(context) }
     var wishEditorOpen by remember { mutableStateOf(false) }
     var bubbleWishes by remember { mutableStateOf<List<Wish>>(emptyList()) }
@@ -200,7 +207,7 @@ fun SqueezeScene(
     val wishPendants = remember { List(MAX_WISH_PENDANTS) { Entity() } }
     fun ringWish() {
         val family = if (world == World.Candy) "candy" else "nature"
-        wishAudio.play("wish/chime_ring_${family}_0.wav", 0.6f)
+        wishAudio.play("wish/chime_ring_${family}_${kotlin.random.Random.nextInt(3)}.wav", 0.6f)
     }
     val breathAudio = remember { BreathAudio(context, scope) }
     val narrator = remember { BubbleNarrator(context, scope, english) }
@@ -212,6 +219,7 @@ fun SqueezeScene(
     val energy = remember { CandyEnergy() }
     val voice = remember { MoodiVoice(context) { english } }
     val roomSounds = remember(world) { RoomSounds(context, world) }
+    var palmCompanion by remember { mutableStateOf<PalmCompanion?>(null) }
     var rescue by remember { mutableStateOf<MoodiRescue?>(null) }
     var rewards by remember { mutableStateOf<SqueezeRewards?>(null) }
     var showering by remember { mutableStateOf(false) }
@@ -279,6 +287,7 @@ fun SqueezeScene(
             breathAudio.stop()
             music.stop()
             wishAudio.stop()
+            catchAudio.stop()
             voice.release()
             roomSounds.release()
             lighting.destroyEntity()
@@ -291,6 +300,8 @@ fun SqueezeScene(
             if (event == Lifecycle.Event.ON_STOP) {
                 music.pause()
                 wishAudio.stop()
+                writingAudio.stop()
+                catchAudio.stop()
                 narrator.leave(immediate = true)
                 breathAudio.stop()
                 voice.stop()
@@ -335,6 +346,23 @@ fun SqueezeScene(
                 candies?.tick(delta)
                 rewards?.tick(delta, viewer.position)
             }
+            val insideDoor = door?.takeIf { it.stage == BubbleDoor.Stage.Inside }
+            catchFall?.tick(insideDoor?.current, delta.coerceAtMost(.1f), clock, eyeNow)
+            if (insideDoor != null) {
+                for ((index, wish) in bubbleWishes.take(MAX_WISH_PENDANTS).withIndex()) {
+                    val flight = wishFlights[wish.id] ?: continue
+                    val target = insideDoor.wishRoomPosition(wish.position) ?: continue
+                    val elapsed = clock - flight.first
+                    val t = (elapsed / 2.6f).coerceIn(0f, 1f)
+                    val ease = t * t * (3f - 2f * t)
+                    val start = flight.second
+                    wishPendants[index].transform().setPosition(Vector3(
+                        start.x + (target.x - start.x) * ease, start.y + (target.y - start.y) * ease,
+                        start.z + (target.z - start.z) * ease)).setEulerAngles(EulerAngles(0f,
+                            insideDoor.facingYaw - wish.yaw, if (t < 1f) kotlin.math.sin(elapsed * 5f) * 4f else 0f))
+                    if (t >= 1f) { wishFlights.remove(wish.id); ringWish(); voice.say("B6") }
+                }
+            } else wishFlights.clear()
             rescue?.tick()
             if (journey.stage != JourneyStage.Bubble) vines?.tick(delta)
             door?.tick(delta, eyeNow.x, eyeNow.y, eyeNow.z)
@@ -381,7 +409,27 @@ fun SqueezeScene(
         val provider = HandTrackingProvider()
         provider.start()
         try {
+            var previous = seconds()
             provider.dataFlow.collect { data ->
+                val now = seconds()
+                val dt = (now - previous).toFloat().coerceIn(.001f, .1f)
+                previous = now
+                door?.takeIf { it.stage == BubbleDoor.Stage.Open }?.hands(
+                    data.left?.let { roomRoot.localJoints(it).tips() },
+                    data.right?.let { roomRoot.localJoints(it).tips() }, eyeNow)
+                if (journey.stage == JourneyStage.Explore) {
+                    palmCompanion?.let { companion ->
+                        val head = anchor.convertPositionFrom(Vector3(eyeNow.x, eyeNow.y, eyeNow.z), roomRoot)
+                        companion.update(listOf(data.left?.let { anchor.localJoints(it).companionHand(false) },
+                            data.right?.let { anchor.localJoints(it).companionHand(true) }), V3(head.x,head.y,head.z), dt)
+                    }
+                }
+                if (journey.stage == JourneyStage.Bubble) {
+                    catchFall?.palms?.let { palms ->
+                        palms[0] = data.left?.let { roomRoot.localJoints(it).companionHand(false)?.takeIf { it.up > .6f }?.palm }
+                        palms[1] = data.right?.let { roomRoot.localJoints(it).companionHand(true)?.takeIf { it.up > .6f }?.palm }
+                    }
+                }
                 if (journey.stage != JourneyStage.Bubble) vines?.hands(
                     left = data.left?.let { pose -> roomRoot.localJoints(pose).tips() },
                     right = data.right?.let { pose -> roomRoot.localJoints(pose).tips() },
@@ -525,6 +573,7 @@ fun SqueezeScene(
                 // Squeezing pauses inside the bubble world and goes on back in the room.
                 val inside = door?.stage == BubbleDoor.Stage.Inside
                 if (inside && journey.stage != JourneyStage.Bubble) {
+                    palmCompanion?.reset()
                     journey.enterBubble()
                     help.close()
                     helpVersion++
@@ -548,6 +597,8 @@ fun SqueezeScene(
                     narrator.leave()
                     wishEditorOpen = false
                     wishAudio.stop()
+                writingAudio.stop()
+                catchAudio.stop()
                 }
                 environmentRoot.enabled = !inside
                 // PICO cannot restore panels under a disabled parent: scale the bag subtree instead.
@@ -562,9 +613,16 @@ fun SqueezeScene(
             }
             roomRoot.addChild(wishControls)
             hang("wish", wishControls, 0f, 0f, 0f)
+            val catchModels = listOf("Snowflake", "ChocoChip", "MintShard").mapNotNull { name ->
+                model.loadModel(name)?.let { name to it }
+            }.toMap()
+            catchFall = CatchFall(roomRoot, catchModels) { path -> catchAudio.play(path, .5f) }
+            val chime = model.loadModel(if (world == World.Candy) "WishChime_Candy" else "WishChime_Nature")
             wishPendants.forEachIndexed { index, parent ->
+                parent.transform().setScaleVector(Vector3(.0001f))
+                chime?.clone(Entity.CloneOptions(true, true))?.let { parent.addChild(it) }
                 roomRoot.addChild(parent)
-                hang("wishPendant$index", parent, 0f, 0f, 0f)
+                hang("wishPendant$index", parent, 0f, -.14f, .006f)
             }
             hang("droplet", bubbleDoor.droplet, 0f, 0f, 0.075f)
             hang("door_name", bubbleDoor.doorRoot, 0f, BubbleDoorRules.nameY(), 0.03f)
@@ -593,7 +651,8 @@ fun SqueezeScene(
                     onIntroFinished = {
                         if (prefs.consumeHelpFirstVisit(world)) helpPulseAt = maxOf(clock, 1.4f)
                     },
-                    onRescued = {
+                    onRescued = { hover ->
+                        palmCompanion = PalmCompanion(moodi, V3(hover.x,hover.y,hover.z)) { voice.say(it) }
                         Log.i(TAG, "Moodi rescued")
                         vines?.unlock()
                         journey.rescued()
@@ -610,9 +669,12 @@ fun SqueezeScene(
         },
         update = { _, _ ->
             val activeDoor = door
+            wishPendants.forEachIndexed { index, parent ->
+                parent.transform().setScaleVector(Vector3(if (inBubble && index < bubbleWishes.size) 1f else .0001f))
+            }
             if (inBubble && activeDoor != null) {
                 bubbleWishes.take(MAX_WISH_PENDANTS).forEachIndexed { index, wish ->
-                    activeDoor.wishRoomPosition(wish.position)?.let { position ->
+                    if (wish.id !in wishFlights) activeDoor.wishRoomPosition(wish.position)?.let { position ->
                         wishPendants[index].transform().setPosition(position)
                             .setEulerAngles(EulerAngles(0f, activeDoor.facingYaw - wish.yaw, 0f))
                     }
@@ -723,7 +785,10 @@ fun SqueezeScene(
                 if (inBubble) {
                     if (wishEditorOpen) {
                         val presets = remember(english) { wishStore.presets(english) }
-                        WishEditor(english, presets, onClose = { wishEditorOpen = false }) { ink, preset ->
+                        WishEditor(english, presets, onWriting = { writing ->
+                            if (writing) writingAudio.play("wish/chime_write_loop.wav", .25f, loop = true)
+                            else writingAudio.stop()
+                        }, onClose = { wishEditorOpen = false }) { ink, preset ->
                             val activeDoor = door ?: return@WishEditor false
                             val column = bubbleWishes.size % 4
                             val row = (bubbleWishes.size / 4) % 3
@@ -738,6 +803,9 @@ fun SqueezeScene(
                             }.onSuccess {
                                 bubbleWishes = runCatching { wishStore.load() }.getOrDefault(emptyList())
                                     .filter { it.folder == activeDoor.current.wishFolder }
+                                bubbleWishes.firstOrNull()?.let { wish ->
+                                    wishFlights[wish.id] = clock to roomRoot.convertPositionFrom(Vector3(0f), wishControls)
+                                }
                                 wishEditorOpen = false
                                 wishAudio.play("wish/chime_release.wav", 0.6f)
                             }.onFailure { Log.w(TAG, "Could not save wish", it) }.isSuccess
@@ -888,3 +956,24 @@ private fun standInRoom(viewer: ViewerPose, table: V3, floorY: Float): List<Tri>
 
 private fun Entity.localJoints(pose: HandPose): Map<HandJoint.Index, Vector3> =
     pose.handJoints.associate { it.index to convertPositionFrom(it.position, null) }
+
+private fun Map<HandJoint.Index, Vector3>.companionHand(right: Boolean): CompanionHand? {
+    fun joint(index: HandJoint.Index) = this[index]?.let { V3(it.x, it.y, it.z) }
+    val wrist = joint(HandJoint.Index.WRIST) ?: return null
+    val middle = joint(HandJoint.Index.MIDDLE_METACARPAL) ?: return null
+    val index = joint(HandJoint.Index.INDEX_METACARPAL) ?: return null
+    val little = joint(HandJoint.Index.LITTLE_METACARPAL) ?: return null
+    // The SDK's right-handed room mirrors Unity's Z axis, reversing the cross product.
+    val facing = ((middle - wrist) cross (little - index)).normalized() * if (right) 1f else -1f
+    val palm = joint(HandJoint.Index.PALM) ?: return null
+    val fingers = listOf(HandJoint.Index.INDEX_PROXIMAL to HandJoint.Index.INDEX_TIP,
+        HandJoint.Index.MIDDLE_PROXIMAL to HandJoint.Index.MIDDLE_TIP,
+        HandJoint.Index.RING_PROXIMAL to HandJoint.Index.RING_TIP,
+        HandJoint.Index.LITTLE_PROXIMAL to HandJoint.Index.LITTLE_TIP)
+    val extended = fingers.count { (base, tip) ->
+        val a = joint(base)
+        val b = joint(tip)
+        a != null && b != null && wrist.distance(b) > wrist.distance(a) + .02f
+    }
+    return CompanionHand(palm, facing.y, extended, joint(HandJoint.Index.INDEX_TIP))
+}

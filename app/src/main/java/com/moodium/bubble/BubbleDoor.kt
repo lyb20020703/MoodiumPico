@@ -1,6 +1,8 @@
 package com.moodium.bubble
 
 import android.util.Log
+import com.moodium.room.HandTips
+import com.moodium.room.V3
 import com.moodium.domain.World
 import com.moodium.calibration.Point3
 import com.moodium.spatial.transform
@@ -139,6 +141,53 @@ class BubbleDoor(
         phase = 0f
         Log.i(TAG, "Door opens on ${current.nameEn}")
         onChanged()
+    }
+
+    private var dragHand = -1
+    private var grabStart = V3.ZERO
+    private var grabCentre = V3.ZERO
+    private val pinching = BooleanArray(2)
+
+    fun hands(left: HandTips?, right: HandTips?, eye: V3) {
+        val p = pose
+        for ((index, hand) in listOf(left, right).withIndex()) {
+            val was = pinching[index]
+            val down = hand != null && hand.thumb.distance(hand.index) < (if (was) .035f else .022f)
+            pinching[index] = down
+            if (stage != Stage.Open || !down || hand == null || p == null) {
+                if (dragHand == index) dragHand = -1
+                continue
+            }
+            val finger = (hand.thumb + hand.index) * .5f
+            val centre = V3(p.centreX, p.centreY, p.centreZ)
+            if (!was && dragHand < 0) {
+                val local = finger - centre
+                val side = (local.x * -p.forwardZ + local.z * p.forwardX) / BubbleDoorRules.HALF_WIDTH
+                val height = local.y / BubbleDoorRules.HALF_HEIGHT
+                val depth = BubbleDoorRules.depthPast(p, finger.x, finger.z)
+                if (kotlin.math.abs(depth) < .13f && side * side + height * height in .6084f..1.5f) {
+                    dragHand = index
+                    grabStart = finger
+                    grabCentre = centre
+                }
+            }
+            if (dragHand != index || grabStart.distance(finger) < .03f) continue
+            val wanted = grabCentre + (finger - grabStart) - eye
+            val flat = V3(wanted.x, 0f, wanted.z)
+            val direction = if (flat.length < .001f) V3(p.forwardX, 0f, p.forwardZ) else flat.normalized()
+            val next = eye + direction * flat.length.coerceIn(.8f, 2.5f)
+            val updated = BubbleDoorRules.place(eye.x, eye.z, direction.x, direction.z, floorY)
+                .copy(centreX = next.x, centreZ = next.z)
+            pose = updated
+            for (entity in listOf(doorRoot, portal)) {
+                entity.transform().setPosition(Vector3(next.x, updated.centreY, next.z))
+                    .setEulerAngles(EulerAngles(0f, updated.yaw, 0f))
+            }
+            val (x,y,z) = BubbleDoorRules.worldOrigin(updated, floorY, eyeHeights.getValue(current))
+            worldModel?.transform()?.setPosition(Vector3(x,y,z))?.setEulerAngles(EulerAngles(0f, updated.yaw, 0f))
+            lastHead = null
+            passedOpening = false
+        }
     }
 
     /** An arrow: fold, swap to the family's next world that way, open again. */
@@ -289,13 +338,13 @@ class BubbleDoor(
         val version = ++worldLoadVersion
         worldModel?.destroy()
         worldModel = null
-        val p = pose ?: return
         scope.launch {
             val model = loadModel(world.model) ?: return@launch
             if (disposed || version != worldLoadVersion || world != current) {
                 model.destroy()
                 return@launch
             }
+            val p = pose ?: return@launch
             val (x, y, z) = BubbleDoorRules.worldOrigin(p, floorY, eyeHeights[world] ?: 1.3f)
             model.transform()
                 .setPosition(Vector3(x, y, z))
