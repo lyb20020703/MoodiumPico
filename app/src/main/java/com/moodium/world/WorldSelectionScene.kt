@@ -153,7 +153,7 @@ class WorldSelectionViewModel : ViewModel() {
 }
 
 /** What stands in front of the viewer; Unity keeps the panels mutually exclusive and hides the carousel under them. */
-private enum class SelectionPanel { None, Mood, Settings, Journal }
+private enum class SelectionPanel { None, Mood, Settings, Journal, Sticker }
 
 @Composable
 fun WorldSelectionScene(
@@ -289,6 +289,7 @@ fun WorldSelectionScene(
             hang("next", 0.70f, 0f, 0.04f)
             hang("mood", 0f, BELOW, 0.08f)
             hang("gear", GEAR_X, BELOW, 0.08f)
+            hang("stickerKey", -.47f, BELOW, .08f)
             hang("journalKey", -0.24f, BELOW, 0.08f)
             hang("replay", GEAR_X + COLUMN_PITCH, BELOW, 0.08f)
             // The settings panel opens above the gear, outside the root so the carousel can step back under it.
@@ -384,6 +385,12 @@ fun WorldSelectionScene(
                     panel = SelectionPanel.Settings
                 }
             }
+            AttachmentPanel(id = "stickerKey") {
+                if (idle && prefs.hasBag) WishButton(if (english) "Scan sticker" else "扫描贴纸") {
+                    panel = SelectionPanel.Sticker
+                    scope.launch { placeMoodPanel(journalHolder,journalHolder.getParent()) }
+                }
+            }
             AttachmentPanel(id = "journalKey") {
                 if (idle) WishButton(if (english) "Wish journal" else "许愿日记") {
                     panel = SelectionPanel.Journal
@@ -391,6 +398,10 @@ fun WorldSelectionScene(
                 }
             }
             AttachmentPanel(id = "journal") {
+                if (panel == SelectionPanel.Sticker) StickerScanner(english,{ panel=SelectionPanel.None }) { world ->
+                    selected = if (world == World.Candy) 0 else 1
+                    panel = SelectionPanel.None
+                }
                 if (panel == SelectionPanel.Journal) {
                     val wishes = remember { runCatching { wishStore.load() }.getOrDefault(emptyList()) }
                     WishJournal(english, wishes, onClose = { panel = SelectionPanel.None })

@@ -69,6 +69,8 @@ dependencies {
     implementation(libs.spatial.foundation)
     implementation(libs.spatial.tracking)
     implementation(libs.spatial.sense)
+    implementation("com.pico.spatial.ml:securemr")
+    implementation("com.pico.spatial.ml:readback")
     implementation(libs.spatial.ui.foundation)
     implementation(libs.spatial.ui.platform)
     implementation(libs.spatial.ui.design)
