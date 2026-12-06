@@ -667,8 +667,8 @@ fun SqueezeScene(
                     val forwardZ = gaze.forwardZ
                     wishYaw = Math.toDegrees(atan2(-forwardX, -forwardZ).toDouble()).toFloat()
                     wishControls.transform()
-                        .setPosition(Vector3(eyeNow.x + forwardX * 0.55f, eyeNow.y - 0.25f,
-                            eyeNow.z + forwardZ * 0.55f))
+                        .setPosition(Vector3(eyeNow.x + forwardX * 0.83f, eyeNow.y - 0.07f,
+                            eyeNow.z + forwardZ * 0.83f))
                         .setEulerAngles(EulerAngles(0f, wishYaw, 0f))
                 } else if (!inside && journey.stage == JourneyStage.Bubble) {
                     nearbyWishes = emptyList()
@@ -877,7 +877,7 @@ fun SqueezeScene(
                 if (inBubble) {
                     if (wishEditorOpen) {
                         val presets = remember(english) { wishStore.presets(english) }
-                        WishEditor(english, presets, onWriting = { writing ->
+                        WishEditor(english, presets, world == World.Candy, onWriting = { writing ->
                             if (writing) writingAudio.play("wish/chime_write_loop.wav", .25f, loop = true)
                             else writingAudio.stop()
                         }, onClose = { wishEditorOpen = false }) { ink, preset ->

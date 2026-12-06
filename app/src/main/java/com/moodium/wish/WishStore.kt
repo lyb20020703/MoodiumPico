@@ -16,7 +16,7 @@ typealias Ink = List<List<InkPoint>>
 
 data class Wish(
     val id: String, val folder: String, val createdAt: String, val ink: Ink,
-    val position: Point3, val yaw: Float,
+    val position: Point3, val yaw: Float, val preset: String? = null,
 )
 data class WishPreset(val id: String, val label: String, val ink: Ink)
 
@@ -51,7 +51,8 @@ class WishStore(private val context: Context) {
                 val yaw = record.optDouble("yaw", 0.0).toFloat()
                 require(listOf(position.x, position.y, position.z, yaw).all(Float::isFinite))
                 Wish(record.getString("id"), record.getString("folder"), record.getString("createdAt"),
-                    decodeInk(record.getJSONArray("strokes")), position, yaw)
+                    decodeInk(record.getJSONArray("strokes")), position, yaw,
+                    record.optString("preset").takeUnless { it.isBlank() || it == "null" })
             }.getOrNull()?.takeIf { wish -> wish.ink.any { it.size >= 2 } }
         }.asReversed()
     }

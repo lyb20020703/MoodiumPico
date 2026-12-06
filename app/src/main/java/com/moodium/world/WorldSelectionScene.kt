@@ -392,7 +392,7 @@ fun WorldSelectionScene(
                 }
             }
             AttachmentPanel(id = "journalKey") {
-                if (idle) WishButton(if (english) "Wish journal" else "许愿日记") {
+                if (idle) GlassKey(R.drawable.journal_btn_idle, R.drawable.journal_btn_pressed, if (english) "Wish journal" else "许愿日记") {
                     panel = SelectionPanel.Journal
                     scope.launch { placeMoodPanel(journalHolder, journalHolder.getParent()) }
                 }
