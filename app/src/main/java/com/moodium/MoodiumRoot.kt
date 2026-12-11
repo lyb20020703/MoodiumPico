@@ -82,13 +82,16 @@ fun MoodiumJourney() {
                     }
                 },
                 onEnter = {
-                    moods.beginVisit(it, seconds(), utcNow())
+                    if (prefs.hasBag) moods.beginVisit(it, seconds(), utcNow())
                     visit++
                     world = it
                 },
             )
-        } else if (prefs.hasBag && calibration == null) {
-            BagCalibrationScene(english) { calibration = it }
+        } else if (!prefs.hasBag && calibration == null) {
+            BagCalibrationScene(english) { frame ->
+                moods.beginVisit(chosen, seconds(), utcNow())
+                calibration = frame
+            }
         } else {
             SqueezeScene(
                 calibration = calibration,

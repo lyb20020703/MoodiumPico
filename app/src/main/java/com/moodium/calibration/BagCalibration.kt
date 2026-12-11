@@ -112,8 +112,8 @@ fun BagCalibrationScene(english: Boolean, onDone: (BagCalibration) -> Unit) {
         AttachmentPanel(id="confirmBag") {
             bag?.let { value ->
                 Column(Modifier.background(Color(0xEE302936)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                    BasicText(if (english) "Pinch the frame to move it. Pull an edge to fit your bag."
-                        else "捏住框内移动，拉动边缘或角，让白框贴合感官袋。",style=TextStyle(color=Color.White,fontSize=16.sp))
+                    BasicText(if (english) "Pinch the frame to move it. Drag an edge or corner to size the virtual bag, then confirm."
+                        else "捏住框内移动，拖动边缘或角调整虚拟感官袋的大小，然后点确定。",style=TextStyle(color=Color.White,fontSize=16.sp))
                     BasicText("${(value.width*100).roundToInt()} × ${(value.depth*100).roundToInt()} cm",style=TextStyle(color=Color.White))
                     Row(horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                         WishButton("↶ 5°") { bag=value.copy(yaw=value.yaw-5f) }
