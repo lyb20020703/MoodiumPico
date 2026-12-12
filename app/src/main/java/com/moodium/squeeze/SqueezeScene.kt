@@ -88,6 +88,11 @@ import com.moodium.spatial.hasPermission
 import com.moodium.spatial.loadFloorHeight
 import com.moodium.spatial.loadTableCandidates
 import com.moodium.spatial.readViewer
+import com.moodium.world.trackSticker
+import com.moodium.world.StickerPose
+import com.moodium.world.bagRotation
+import com.moodium.world.rotateStickerVector
+import androidx.lifecycle.repeatOnLifecycle
 import com.moodium.spatial.requestSpatialPermissions
 import com.moodium.spatial.transform
 import com.moodium.spatial.viewerPose
@@ -272,6 +277,9 @@ fun SqueezeScene(
     }
     val light = remember(lighting) { lighting.entity() }
     val anchor = remember { Entity() }
+    var trackedHead by remember { mutableStateOf<Pair<Vector3, Quat>?>(null) }
+    var trackedBagCentre by remember { mutableStateOf<Vector3?>(null) }
+    var trackedBagTop by remember { mutableStateOf<Point3?>(null) }
     val handContact = remember { HandContactDetector(SqueezeSensitivity.profile(prefs.squeezeSensitivity), bagWidth, bagDepth) }
 
     var progress by remember { mutableFloatStateOf(0f) }
@@ -423,6 +431,7 @@ fun SqueezeScene(
             provider.dataFlow.collect { data ->
                 val head = roomRoot.convertPositionFrom(data.hmdPose.position, null)
                 val rotation = roomRoot.convertRotationFrom(data.hmdPose.rotation, null)
+                trackedHead = head to rotation
                 val pose = viewerPose(head, rotation)
                 viewerNow = pose
                 roomSounds.viewer = pose
@@ -519,6 +528,39 @@ fun SqueezeScene(
             }
         } finally {
             provider.stop()
+        }
+    }
+
+    LaunchedEffect(placed, world, lifecycle) {
+        if (!placed || !prefs.hasBag ||
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            var consecutive = 0
+            try {
+                trackSticker(context, world) { pose ->
+                    val head = trackedHead
+                    if (pose == null || head == null) {
+                        consecutive = 0
+                    } else if (++consecutive >= 3) {
+                        val (eye, rotation) = head
+                        val relative = rotateStickerVector(rotation, pose.centre)
+                        val right = rotateStickerVector(rotation, pose.right)
+                        val down = rotateStickerVector(rotation, pose.down)
+                        val orientation = StickerPose(relative, right, down).bagRotation()
+                        val below = rotateStickerVector(orientation, Vector3(0f, -bagTop, 0f))
+                        val centre = Vector3(eye.x + relative.x + below.x,
+                            eye.y + relative.y + below.y, eye.z + relative.z + below.z)
+                        trackedBagCentre = centre
+                        trackedBagTop = Point3(eye.x + relative.x, eye.y + relative.y, eye.z + relative.z)
+                        anchor.transform().setPosition(centre).setQuaternion(orientation)
+                    }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Physical bag sticker tracking unavailable", error)
+            }
         }
     }
 
@@ -641,7 +683,8 @@ fun SqueezeScene(
             }
             rewards = SqueezeRewards(scope, environmentRoot, world, Point3(table.x,table.y,table.z),
                 bagTop, floorY, viewer.forwardX, viewer.forwardZ, model::loadModel, bagWidth*.5f,
-                onTouch = { at -> roomSounds.playTouch(at) })
+                onTouch = { at -> roomSounds.playTouch(at) },
+                burstOrigin = { trackedBagTop ?: Point3(table.x, table.y + bagTop, table.z) })
             val bubbleDoor = BubbleDoor(scope, roomRoot, world, floorY, model::loadModel,
                 firstWorld = BubbleEntryRules.first(world, mood)) {
                 doorVersion++
@@ -748,7 +791,8 @@ fun SqueezeScene(
                             val until = SystemClock.uptimeMillis() + (BubbleDoorRules.SUMMON_TIMEOUT * 1000).toLong()
                             while ((voice.isSpeaking || voice.hasPending) && SystemClock.uptimeMillis() < until) delay(100)
                             val forward = viewerNow ?: viewer
-                            door?.summon(table.x, table.y + bagTop * 0.5f, table.z, forward.forwardX, forward.forwardZ)
+                            val origin = trackedBagCentre ?: Vector3(table.x, table.y, table.z)
+                            door?.summon(origin.x, origin.y + bagTop * 0.5f, origin.z, forward.forwardX, forward.forwardZ)
                         }
                     },
                 ).also { it.begin() }

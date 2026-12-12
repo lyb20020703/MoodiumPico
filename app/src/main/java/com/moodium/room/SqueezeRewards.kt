@@ -29,6 +29,7 @@ class SqueezeRewards(
     private val bagHalfWidth: Float = .20f,
     private val onTouch: (Point3) -> Unit = {},
     private val random: Random = Random.Default,
+    private val burstOrigin: () -> Point3 = { Point3(bag.x, bag.y + bagTop, bag.z) },
 ) {
     private data class Item(val body: AmbientCandy, val entity: Entity, val size: Float, val shower: Boolean,
         var landedFor: Float = 0f, var disappearing: Float = -1f,
@@ -71,13 +72,13 @@ class SqueezeRewards(
     }
     fun burst() {
         if (closed) return
-        pop(Point3(bag.x, bag.y + bagTop, bag.z))
+        pop(burstOrigin())
         val count = minOf(random.nextInt(2,5), (RewardRules.MAX_BURST - reserved - items.count { !it.shower }).coerceAtLeast(0))
         reserved += count
         jobs.removeAll { !it.isActive }
         jobs += scope.launch {
             repeat(count) {
-                if (!closed) spawn(Point3(bag.x,bag.y+bagTop,bag.z), false)
+                if (!closed) spawn(burstOrigin(), false)
                 reserved--
                 delay(45)
             }

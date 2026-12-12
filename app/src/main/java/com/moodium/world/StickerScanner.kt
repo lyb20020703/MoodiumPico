@@ -26,19 +26,21 @@ import kotlinx.coroutines.*
 import java.nio.ByteOrder
 import kotlin.math.sqrt
 
+internal fun stickerTemplate(context: Context, name: String): String {
+    val bitmap = context.assets.open("sticker/$name.png").use { BitmapFactory.decodeStream(it) }
+    val values = DoubleArray(144) { i ->
+        val pixel = bitmap.getPixel(i % 12, i / 12)
+        .299 * Color.red(pixel) + .587 * Color.green(pixel) + .114 * Color.blue(pixel)
+    }
+    bitmap.recycle()
+    val mean = values.average()
+    val norm = sqrt(values.sumOf { (it - mean) * (it - mean) })
+    return values.joinToString(",", "[", "]") { ((it - mean) / norm).toString() }
+}
+
 /** On-device matching with explicit camera consent. The app only reads a class identifier. */
 private suspend fun detectSticker(context: Context): World = withContext(Dispatchers.IO) {
-    val templates = listOf("candy","nature").map { name ->
-        val bitmap=context.assets.open("sticker/$name.png").use { BitmapFactory.decodeStream(it) }
-        val values=DoubleArray(144) { i ->
-            val p=bitmap.getPixel(i%12,i/12)
-            .299*Color.red(p)+.587*Color.green(p)+.114*Color.blue(p)
-        }
-        bitmap.recycle()
-        val mean=values.average()
-        val norm=sqrt(values.sumOf { (it-mean)*(it-mean) })
-        values.joinToString(",","[","]") { ((it-mean)/norm).toString() }
-    }.joinToString(",","[","]")
+    val templates = listOf("candy", "nature").joinToString(",", "[", "]") { stickerTemplate(context, it) }
     val script=context.assets.open("sticker/classify.js").bufferedReader().use { it.readText() }
         .replace("REFERENCE_VALUES",templates)
     val ml=SpatialMLInstance.create(context.applicationContext)
