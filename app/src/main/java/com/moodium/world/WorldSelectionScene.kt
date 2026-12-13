@@ -111,6 +111,7 @@ class WorldSelectionModel(val root: Entity, val items: List<Entity>, val mascots
 
 class WorldSelectionViewModel : ViewModel() {
     private var bundle: AssetBundle? = null
+    private val worldBundles = mutableMapOf<String, AssetBundle>()
 
     /** Builds the carousel anew for each visit; its entities go with the screen's SpatialView. */
     suspend fun build(): WorldSelectionModel? = try {
@@ -119,7 +120,8 @@ class WorldSelectionViewModel : ViewModel() {
         val mascots = mutableListOf<Entity>()
         val items = listOf("CandyWorld", "NatureWorld").map { name ->
             val item = Entity()
-            val model = loaded.loadModel(name)
+            val worldBundle = worldBundles.getOrPut(name) { AssetBundle.load("asset://$name.bundle") }
+            val model = worldBundle.loadModel("Scenes/$name")
             // The exported mesh faces +X; Unity's prefab turns its front toward the viewer.
             model.transform().setEulerAngles(EulerAngles(0f, MODEL_FRONT_YAW, 0f))
             item.addChild(model)
@@ -148,6 +150,8 @@ class WorldSelectionViewModel : ViewModel() {
 
     override fun onCleared() {
         bundle?.takeIf { it.valid }?.close()
+        worldBundles.values.forEach { it.close() }
+        worldBundles.clear()
         bundle = null
     }
 }

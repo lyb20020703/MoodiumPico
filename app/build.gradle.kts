@@ -75,9 +75,6 @@ dependencies {
     implementation(libs.spatial.ui.platform)
     implementation(libs.spatial.ui.design)
 
-    // Spatial Editor asset module
-    implementation(project(":editor-asset"))
-
     // AndroidX, Compose, and other dependencies
     implementation(libs.androidx.core.ktx)
     implementation(libs.lifecycle.runtime.ktx)

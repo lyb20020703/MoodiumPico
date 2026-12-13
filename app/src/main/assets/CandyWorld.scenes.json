@@ -1,0 +1,288 @@
+{
+  "activeScenePath": "Sources/Scenes/CandyWorld.usda",
+  "detail": "full",
+  "scenes": [
+    {
+      "bundlePath": "Sources/Scenes/CandyWorld.usda",
+      "container": {
+        "appContainer": "WindowContainer",
+        "bounded": true,
+        "contentHost": "SpatialView",
+        "coordinateSystem": "right-handed, meters",
+        "editorType": "Plane",
+        "isDefault": false,
+        "showUISample": false,
+        "sizeDp": [
+          1250,
+          688,
+          640
+        ],
+        "sizeMeters": [
+          1,
+          0.5503999590873718,
+          0.5119999647140503
+        ],
+        "source": "editor-viewport-container-settings",
+        "spaceRequirement": "SharedSpace",
+        "unit": "DevicePoint",
+        "usageHint": "Use WindowContainer with SpatialView for bounded planar spatial content."
+      },
+      "entities": [
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "entityId": "scene:candyworld:root/CandyWorld",
+          "name": "CandyWorld",
+          "parentPath": "root",
+          "path": "root/CandyWorld",
+          "protocolEntityId": "entity_310576025840910374",
+          "resources": {},
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "entityId": "scene:candyworld:root/CandyWorld/CandyWorld_Mesh",
+          "name": "CandyWorld_Mesh",
+          "parentPath": "root/CandyWorld",
+          "path": "root/CandyWorld/CandyWorld_Mesh",
+          "protocolEntityId": "entity_310576025840910375",
+          "resources": {},
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "entityId": "scene:candyworld:root/_materials",
+          "name": "_materials",
+          "parentPath": "root",
+          "path": "root/_materials",
+          "protocolEntityId": "entity_310576025840910376",
+          "resources": {},
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "entityId": "scene:candyworld:root/_materials/CandyWorld_Material",
+          "name": "CandyWorld_Material",
+          "parentPath": "root/_materials",
+          "path": "root/_materials/CandyWorld_Material",
+          "protocolEntityId": "entity_310576025840910377",
+          "resources": {},
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "entityCount": 4,
+      "guid": "d9446cb4-9ec8-4214-a1c3-53a45af9628f",
+      "hierarchy": [
+        {
+          "active": true,
+          "children": [
+            {
+              "active": true,
+              "children": [],
+              "entityId": "scene:candyworld:root/CandyWorld/CandyWorld_Mesh",
+              "name": "CandyWorld_Mesh",
+              "path": "root/CandyWorld/CandyWorld_Mesh",
+              "protocolEntityId": "entity_310576025840910375",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            }
+          ],
+          "entityId": "scene:candyworld:root/CandyWorld",
+          "name": "CandyWorld",
+          "path": "root/CandyWorld",
+          "protocolEntityId": "entity_310576025840910374",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "children": [
+            {
+              "active": true,
+              "children": [],
+              "entityId": "scene:candyworld:root/_materials/CandyWorld_Material",
+              "name": "CandyWorld_Material",
+              "path": "root/_materials/CandyWorld_Material",
+              "protocolEntityId": "entity_310576025840910377",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            }
+          ],
+          "entityId": "scene:candyworld:root/_materials",
+          "name": "_materials",
+          "path": "root/_materials",
+          "protocolEntityId": "entity_310576025840910376",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "id": "scene:candyworld",
+      "name": "CandyWorld",
+      "rootCount": 2,
+      "sourcePath": "Sources/Scenes/CandyWorld.usda",
+      "warnings": [
+        {
+          "code": "SCENE_AUTO_FIT_SCALED",
+          "detail": {
+            "scaleFactor": 0.5128204822540283
+          },
+          "message": "Scene was scaled by 0.51282 to fit the container."
+        }
+      ],
+      "runtimeSceneKey": "Scenes/CandyWorld"
+    }
+  ],
+  "schemaVersion": "0.1",
+  "scope": "bundle_scenes",
+  "source": "pack_editor_bundle",
+  "sourceTool": "export_bundle_scene_manifest",
+  "warnings": [],
+  "runtimeSceneRoot": "Sources"
+}

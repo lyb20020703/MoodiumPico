@@ -29,4 +29,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "MoodiumAndroid"
 include(":app")
-include(":editor-asset")
+

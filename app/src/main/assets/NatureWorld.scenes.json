@@ -1,0 +1,288 @@
+{
+  "activeScenePath": "Sources/Scenes/NatureWorld.usda",
+  "detail": "full",
+  "scenes": [
+    {
+      "bundlePath": "Sources/Scenes/NatureWorld.usda",
+      "container": {
+        "appContainer": "WindowContainer",
+        "bounded": true,
+        "contentHost": "SpatialView",
+        "coordinateSystem": "right-handed, meters",
+        "editorType": "Plane",
+        "isDefault": false,
+        "showUISample": false,
+        "sizeDp": [
+          1240,
+          858,
+          640
+        ],
+        "sizeMeters": [
+          0.9919999837875366,
+          0.6863999962806702,
+          0.5119999647140503
+        ],
+        "source": "editor-viewport-container-settings",
+        "spaceRequirement": "SharedSpace",
+        "unit": "DevicePoint",
+        "usageHint": "Use WindowContainer with SpatialView for bounded planar spatial content."
+      },
+      "entities": [
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "entityId": "scene:natureworld:root/NatureWorld",
+          "name": "NatureWorld",
+          "parentPath": "root",
+          "path": "root/NatureWorld",
+          "protocolEntityId": "entity_313599309155139619",
+          "resources": {},
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "entityId": "scene:natureworld:root/NatureWorld/NatureWorld_Mesh",
+          "name": "NatureWorld_Mesh",
+          "parentPath": "root/NatureWorld",
+          "path": "root/NatureWorld/NatureWorld_Mesh",
+          "protocolEntityId": "entity_313599309155139620",
+          "resources": {},
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "entityId": "scene:natureworld:root/_materials",
+          "name": "_materials",
+          "parentPath": "root",
+          "path": "root/_materials",
+          "protocolEntityId": "entity_313599309155139621",
+          "resources": {},
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "bounds": null,
+          "components": [],
+          "entityId": "scene:natureworld:root/_materials/NatureWorld_Material",
+          "name": "NatureWorld_Material",
+          "parentPath": "root/_materials",
+          "path": "root/_materials/NatureWorld_Material",
+          "protocolEntityId": "entity_313599309155139622",
+          "resources": {},
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "entityCount": 4,
+      "guid": "ddcff7fc-5b76-4129-b58a-30aa40610465",
+      "hierarchy": [
+        {
+          "active": true,
+          "children": [
+            {
+              "active": true,
+              "children": [],
+              "entityId": "scene:natureworld:root/NatureWorld/NatureWorld_Mesh",
+              "name": "NatureWorld_Mesh",
+              "path": "root/NatureWorld/NatureWorld_Mesh",
+              "protocolEntityId": "entity_313599309155139620",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            }
+          ],
+          "entityId": "scene:natureworld:root/NatureWorld",
+          "name": "NatureWorld",
+          "path": "root/NatureWorld",
+          "protocolEntityId": "entity_313599309155139619",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        },
+        {
+          "active": true,
+          "children": [
+            {
+              "active": true,
+              "children": [],
+              "entityId": "scene:natureworld:root/_materials/NatureWorld_Material",
+              "name": "NatureWorld_Material",
+              "path": "root/_materials/NatureWorld_Material",
+              "protocolEntityId": "entity_313599309155139622",
+              "transform": {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "type": "Entity"
+            }
+          ],
+          "entityId": "scene:natureworld:root/_materials",
+          "name": "_materials",
+          "path": "root/_materials",
+          "protocolEntityId": "entity_313599309155139621",
+          "transform": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          "type": "Entity"
+        }
+      ],
+      "id": "scene:natureworld",
+      "name": "NatureWorld",
+      "rootCount": 2,
+      "sourcePath": "Sources/Scenes/NatureWorld.usda",
+      "warnings": [
+        {
+          "code": "SCENE_AUTO_FIT_SCALED",
+          "detail": {
+            "scaleFactor": 0.5120000243186951
+          },
+          "message": "Scene was scaled by 0.512 to fit the container."
+        }
+      ],
+      "runtimeSceneKey": "Scenes/NatureWorld"
+    }
+  ],
+  "schemaVersion": "0.1",
+  "scope": "bundle_scenes",
+  "source": "pack_editor_bundle",
+  "sourceTool": "export_bundle_scene_manifest",
+  "warnings": [],
+  "runtimeSceneRoot": "Sources"
+}

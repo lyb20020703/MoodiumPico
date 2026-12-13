@@ -132,6 +132,7 @@ const val BAG_DEPTH = 0.25f
 
 class SqueezeSceneViewModel : ViewModel() {
     private var bundle: AssetBundle? = null
+    private var bubbleBundle: AssetBundle? = null
     private val bundleLoad: Deferred<AssetBundle?> = viewModelScope.async {
         try {
             AssetBundle.load("asset://moodium-models.bundle").also { bundle = it }
@@ -144,7 +145,10 @@ class SqueezeSceneViewModel : ViewModel() {
     suspend fun loadMoodi(): Entity? = bundleLoad.await()?.loadModel("Moodi_Rigged")
 
     suspend fun loadModel(name: String): Entity? = try {
-        bundleLoad.await()?.loadModel(name)
+        if (name.startsWith("Bubble")) {
+            val loaded = bubbleBundle ?: AssetBundle.load("asset://bubbles.bundle").also { bubbleBundle = it }
+            loaded.loadModel(name)
+        } else bundleLoad.await()?.loadModel(name)
     } catch (error: Exception) {
         Log.e(TAG, "Unable to load $name", error)
         null
@@ -156,6 +160,8 @@ class SqueezeSceneViewModel : ViewModel() {
     override fun onCleared() {
         bundle?.takeIf { it.valid }?.close()
         bundle = null
+        bubbleBundle?.close()
+        bubbleBundle = null
     }
 }
 
