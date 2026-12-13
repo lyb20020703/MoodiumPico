@@ -2,6 +2,14 @@ package com.moodium.calibration
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.pico.spatial.sample.welcomespace.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
@@ -34,6 +42,7 @@ fun BagCalibrationScene(english: Boolean, onDone: (BagCalibration) -> Unit) {
     val controls = remember { Entity() }
     var initial by remember { mutableStateOf<BagCalibration?>(null) }
     var bag by remember { mutableStateOf<BagCalibration?>(null) }
+    var pointerDrag by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { context.requestSpatialPermissions() }
     LaunchedEffect(initial) {
@@ -49,6 +58,7 @@ fun BagCalibrationScene(english: Boolean, onDone: (BagCalibration) -> Unit) {
         provider.start()
         try {
             provider.dataFlow.collect { sample ->
+                if (pointerDrag) { held=false; wasPinched=false; owner=-1; return@collect }
                 val hands = listOf(sample.left,sample.right)
                 val candidates = hands.map { pose ->
                     val joints = pose?.handJoints
@@ -97,16 +107,73 @@ fun BagCalibrationScene(english: Boolean, onDone: (BagCalibration) -> Unit) {
         bag=initial
         attachments.entity("outline")?.let { frame.addChild(it); it.transform().setEulerAngles(EulerAngles(-90f,0f,0f)) }
         attachments.entity("confirmBag")?.let { controls.addChild(it) }
-        controls.transform().setPosition(Vector3(pos.x,pos.y+.28f,pos.z)).setEulerAngles(EulerAngles(0f,yaw,0f))
+
     }, update = { _,_ ->
         bag?.let { frame.transform().setPosition(Vector3(it.centre.x,it.centre.y+.003f,it.centre.z))
-            .setEulerAngles(EulerAngles(0f,it.yaw,0f)) }
+            .setEulerAngles(EulerAngles(0f,it.yaw,0f))
+            val yaw = Math.toRadians(it.yaw.toDouble()).toFloat()
+            val behind = it.depth / 2 + .06f
+            controls.transform().setPosition(Vector3(it.centre.x - sin(yaw)*behind,
+                it.centre.y + .14f, it.centre.z - cos(yaw)*behind))
+                .setEulerAngles(EulerAngles(0f,it.yaw,0f))
+        }
     }, attachments = {
         AttachmentPanel(id="outline") {
             bag?.let { value ->
                 val units=LocalPhysicalLengthConverter.current
-                Box(Modifier.size(units.lengthToDp(value.width,LengthUnit.Meters),units.lengthToDp(value.depth,LengthUnit.Meters))
-                    .border(3.dp,if (held) Color.Yellow else Color.White))
+                val width = units.lengthToDp(value.width, LengthUnit.Meters)
+                val depth = units.lengthToDp(value.depth, LengthUnit.Meters)
+                Box(Modifier.requiredSize(width, depth)
+                    .background(Color.White.copy(alpha = .08f))
+                    .border(3.dp, if (held || pointerDrag) Color.Yellow else Color.White)
+                    .pointerInput(Unit) {
+                        var edgeX = 0
+                        var edgeZ = 0
+                        var grabX = 0f
+                        var grabZ = 0f
+                        detectDragGestures(
+                            onDragStart = { pos ->
+                                bag?.let { current ->
+                                    val x = (pos.x / size.width - .5f) * current.width
+                                    val z = (pos.y / size.height - .5f) * current.depth
+                                    edgeX = if (current.width / 2 - abs(x) < .04f) sign(x).toInt() else 0
+                                    edgeZ = if (current.depth / 2 - abs(z) < .04f) sign(z).toInt() else 0
+                                    grabX = x - edgeX * current.width / 2
+                                    grabZ = z - edgeZ * current.depth / 2
+                                    pointerDrag = true
+                                }
+                            },
+                            onDragEnd = { pointerDrag = false },
+                            onDragCancel = { pointerDrag = false },
+                        ) { change, _ ->
+                            val current = bag ?: return@detectDragGestures
+                            val x = (change.position.x / size.width - .5f) * current.width - grabX
+                            val z = (change.position.y / size.height - .5f) * current.depth - grabZ
+                            val w = (current.width / 2 + edgeX * x).coerceIn(.08f, .6f)
+                            val d = (current.depth / 2 + edgeZ * z).coerceIn(.06f, .45f)
+                            val move = edgeX == 0 && edgeZ == 0
+                            val dx = if (move) x else edgeX * (w - current.width) / 2
+                            val dz = if (move) z else edgeZ * (d - current.depth) / 2
+                            val angle = Math.toRadians(current.yaw.toDouble()).toFloat()
+                            bag = current.copy(
+                                width = if (edgeX == 0) current.width else w,
+                                depth = if (edgeZ == 0) current.depth else d,
+                                centre = Point3(current.centre.x + cos(angle)*dx + sin(angle)*dz,
+                                    current.centre.y, current.centre.z - sin(angle)*dx + cos(angle)*dz))
+                            change.consume()
+                        }
+                    }) {
+                    for ((align, angle) in listOf(Alignment.TopStart to 0f, Alignment.TopEnd to 90f,
+                        Alignment.BottomEnd to 180f, Alignment.BottomStart to 270f)) {
+                        Image(painterResource(R.drawable.calib_corner), null,
+                            Modifier.align(align).size(24.dp).rotate(angle), contentScale = ContentScale.FillBounds)
+                    }
+                    for ((align, angle) in listOf(Alignment.TopCenter to 0f, Alignment.BottomCenter to 0f,
+                        Alignment.CenterStart to 90f, Alignment.CenterEnd to 90f)) {
+                        Image(painterResource(R.drawable.calib_grip), null,
+                            Modifier.align(align).size(26.dp).rotate(angle), contentScale = ContentScale.Fit)
+                    }
+                }
             }
         }
         AttachmentPanel(id="confirmBag") {
