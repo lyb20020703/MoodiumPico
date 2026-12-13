@@ -22,3 +22,26 @@ dependencies {
     implementation(platform(libs.spatial.bom))
     implementation(libs.spatial.core)
 }
+
+def modelParts = fileTree('model-parts') { include '*.part' }
+def modelAssets = layout.buildDirectory.dir('generated/modelAssets')
+def assembleModel = tasks.register('assembleMoodiumModel') {
+    inputs.files(modelParts)
+    def bundle = modelAssets.map { it.file('moodium-models.bundle') }
+    outputs.file(bundle)
+    doLast {
+        def target = bundle.get().asFile
+        target.parentFile.mkdirs()
+        def digest = java.security.MessageDigest.getInstance('SHA-256')
+        target.withOutputStream { raw ->
+            def out = new java.security.DigestOutputStream(raw, digest)
+            modelParts.files.sort { it.name }.each { part -> part.withInputStream { out << it } }
+        }
+        if (digest.digest().encodeHex().toString() != '2b7641b1f821b447f00cf8e50ff7298598bdea78f39ecfc3ad42f186a7744a32') {
+            target.delete()
+            throw new GradleException('Moodium model parts failed the SHA-256 check')
+        }
+    }
+}
+android.sourceSets.main.assets.srcDir(modelAssets)
+tasks.named('preBuild').configure { dependsOn(assembleModel) }
