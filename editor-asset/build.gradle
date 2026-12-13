@@ -25,7 +25,6 @@ dependencies {
 
 // Spatial Editor 6.2.7 requires --compress-textures. The 6.2.2 Gradle
 // plugin omits that flag, so invoke the installed official CLI explicitly.
-def spatialAssets = layout.buildDirectory.dir('generated/spatialAssets')
 def spatialPacked = layout.buildDirectory.dir('spatialPacked')
 def spatialProject = file('src/main/res3d/WelcomeSpace')
 def localConfig = new Properties()
@@ -48,7 +47,6 @@ def packSpatialAssets = tasks.register('packSpatialAssets', Exec) {
             '--override-output', '--compress-textures'
     }
 }
-android.sourceSets.main.assets.srcDir(spatialAssets)
 
 def moodiumModels = rootProject.file('migration-assets/models')
 def packMoodiumModels = tasks.register('packMoodiumModels', Exec) {
@@ -64,10 +62,5 @@ def packMoodiumModels = tasks.register('packMoodiumModels', Exec) {
             '--override-output', '--compress-textures'
     }
 }
-tasks.named('preBuild').configure { dependsOn(packMoodiumModels) }
-def syncSpatialAssets = tasks.register('syncSpatialAssets', Sync) {
-    dependsOn(packMoodiumModels)
-    from(spatialPacked) { include 'moodium-models.bundle' }
-    into(spatialAssets)
-}
-tasks.named('preBuild').configure { dependsOn(syncSpatialAssets) }
+// Android builds consume the checked-in bundle from src/main/assets.
+// When the GLBs change, run packMoodiumModels locally and replace that bundle.
